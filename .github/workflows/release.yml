@@ -43,7 +43,7 @@ jobs:
 
       - name: Select mode
         id: select-mode
-        uses: changesets/action/select-mode@v2.1.2
+        uses: changesets/action/select-mode@v2.2.0
 
   version:
     name: Version
@@ -69,7 +69,7 @@ jobs:
             args: [--frozen-lockfile]
 
       - name: Create or update the version pull request 🔖
-        uses: changesets/action/version@v2.1.2
+        uses: changesets/action/version@v2.2.0
         with:
           script: pnpm run changeset:version
           commit-message: "chore: version packages"
@@ -103,6 +103,6 @@ jobs:
             args: [--frozen-lockfile]
 
       - name: Publish to npm 🚀
-        uses: changesets/action/publish@v2.1.2
+        uses: changesets/action/publish@v2.2.0
         with:
           script: pnpm run release
