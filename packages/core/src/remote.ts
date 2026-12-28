@@ -97,6 +97,70 @@ function makePeerConnection(
   return conn;
 }
 
+/**
+ * How long a connection has to come back by itself once the page is shown
+ * again. An iPhone's took up to 0.4 s, even one already reported as `failed`.
+ */
+const SHOWN_AGAIN_GRACE_MS = 2000;
+
+/**
+ * Closes an open `conn` once it is dead, which the caller handles like any
+ * other close, and returns a function that stops watching it.
+ *
+ * It is dead when `connectionState` becomes `failed` while the page is visible,
+ * or when it is not connected `SHOWN_AGAIN_GRACE_MS` after the page is shown
+ * again. peerjs only closes on ICE `failed`, which Chrome may never reach.
+ */
+function closeWhenDead(conn: DataConnection): () => void {
+  // Kept, because peerjs clears `conn.peerConnection` when it closes.
+  const { peerConnection } = conn;
+  let graceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearGraceTimer = () => {
+    if (graceTimer !== null) {
+      clearTimeout(graceTimer);
+      graceTimer = null;
+    }
+  };
+  const onConnectionStateChange = () => {
+    if (peerConnection.connectionState === "connected") {
+      clearGraceTimer();
+    } else if (
+      peerConnection.connectionState === "failed" &&
+      document.visibilityState === "visible" &&
+      graceTimer === null
+    ) {
+      conn.close();
+    }
+  };
+  const onVisibilityChange = () => {
+    clearGraceTimer();
+    if (document.visibilityState !== "visible") {
+      return;
+    }
+    graceTimer = setTimeout(() => {
+      graceTimer = null;
+      if (peerConnection.connectionState !== "connected") {
+        conn.close();
+      }
+    }, SHOWN_AGAIN_GRACE_MS);
+  };
+
+  peerConnection.addEventListener(
+    "connectionstatechange",
+    onConnectionStateChange,
+  );
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  return () => {
+    clearGraceTimer();
+    peerConnection.removeEventListener(
+      "connectionstatechange",
+      onConnectionStateChange,
+    );
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+  };
+}
+
 export default function prepare<TReconnecting = string, TStalled = string>({
   humanizeError,
   getPeerId,
@@ -202,11 +266,13 @@ export default function prepare<TReconnecting = string, TStalled = string>({
           let attemptConn: DataConnection | null = null;
           const connectToMaster = () => {
             let opened = false;
+            let stopWatching: (() => void) | null = null;
             const newConn = makePeerConnection(peer, masterPeerId, ee, () => {
               if (!isCurrent()) {
                 return;
               }
               opened = true;
+              stopWatching = closeWhenDead(newConn);
               // Connected: the outage is over, so the loop stops and the next
               // one starts from the first delay again.
               clearRetryTimer();
@@ -225,6 +291,7 @@ export default function prepare<TReconnecting = string, TStalled = string>({
             );
             newConn.on("close", () => {
               opened = false;
+              stopWatching?.();
               if (!isCurrent()) {
                 return;
               }

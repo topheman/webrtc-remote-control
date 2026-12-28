@@ -4,12 +4,17 @@ Paths and commands below are relative to the repo root.
 
 End-to-end tests are Playwright, in `demo/e2e`, configured by `demo/playwright.config.ts`.
 `demo/e2e/fixtures.ts` holds the `demo` fixture, which opens the master page and connects
-three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the five
-scenarios. The two about `remote.interrupted` and `remote.resumed` use the `freezable`
-fixture: a second Chromium whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go
-silent without closing anything. CDP's network emulation (`offline`, `packetLoss`) was
-tried first and does not cut an open data channel. Each cut costs the six to eight seconds
-Chromium takes to report ICE `disconnected`, and the signals do not exist on Windows.
+three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the six
+scenarios. The three that cut a connection use the `freezable` fixture: a second Chromium
+whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go silent without closing
+anything. CDP's network emulation (`offline`, `packetLoss`) was tried first and does not
+cut an open data channel. Each cut costs the six to eight seconds Chromium takes to report
+ICE `disconnected`, plus about ten more for `connectionState` to reach `failed` in the
+scenario that waits for the remote to replace its connection. The signals do not exist on
+Windows.
+
+The other half of that behaviour, a page shown again after being hidden, is covered by
+core's unit tests alone: every Playwright page reports itself visible.
 
 `demo/e2e/id-taken.spec.ts` reloads a peer while Node holds its id on the signaling server,
 so the page gets `ID-TAKEN` the way it does when the server has not yet seen the old socket

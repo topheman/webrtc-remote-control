@@ -76,9 +76,11 @@ api.on("remote.resumed", () => {
 ```
 
 This is not `remote.disconnect`: the connection still exists, so a master keeps
-the remote and a remote does not start reconnecting. Messages sent meanwhile may
-be lost. A `remote.disconnect` does not necessarily follow, so a master that
-wants to free the remote's place needs its own timer: see
+the remote and a remote does not start reconnecting yet. Messages sent meanwhile
+may be lost. If the connection does not come back, the remote
+[replaces it](https://github.com/topheman/webrtc-remote-control/tree/master/packages/core#when-a-remote-replaces-its-connection)
+by itself. On a master, a `remote.disconnect` does not necessarily follow, so
+freeing the remote's place needs your own timer: see
 [the core README](https://github.com/topheman/webrtc-remote-control/tree/master/packages/core#when-the-other-side-stops-answering)
 for the example.
 

@@ -132,12 +132,16 @@ An interruption is not a disconnection:
 | ---------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
 | The connection               | still exists, and may recover by itself           | is closed                                              |
 | On the master                | the remote is still connected, `sendAll` included | the remote is gone                                     |
-| On the remote                | nothing is retried                                | it starts reconnecting, see the next section           |
+| On the remote                | nothing is retried yet                            | it starts reconnecting, see the next section           |
 | What comes next, if anything | `remote.resumed` or `remote.disconnect`           | `remote.connect` (master), `remote.reconnect` (remote) |
 
 Messages sent during an interruption may be lost.
 
-Do not count on a `remote.disconnect` to follow: a master running in Chrome may
+A remote does not wait forever: it closes a connection that does not come back
+and reconnects, see
+[When a remote replaces its connection](#when-a-remote-replaces-its-connection).
+
+On a master, do not count on a `remote.disconnect` to follow: in Chrome it may
 never get one, even when the remote is gone for good. To free the place of a
 remote that does not come back, start your own timer on `remote.interrupted`, and
 cancel it on `remote.resumed` and on `remote.disconnect`:
@@ -172,6 +176,21 @@ api.on("remote.disconnect", ({ id }) => {
 
 `addPlayer` and `removePlayer` are yours, and must accept an id that is already
 added or already removed.
+
+### When a remote replaces its connection
+
+A phone that spends a while in another app, or loses its network, can come back
+with a connection that is dead but never closes. The remote closes it and
+reconnects by itself, with the same events as any other reconnection, when:
+
+- the browser reports the connection as failed while the page is visible, which
+  Chrome does about 10 seconds after `remote.interrupted`;
+- the page is shown again and the connection is not back after 2 seconds. It
+  gets those 2 seconds even when it is already reported as failed, since an
+  iPhone's can still recover.
+
+While the page is hidden, a silent connection is left alone. A master never
+replaces one: remotes reconnect to their master, not the other way round.
 
 ### Telling the user about a reconnection
 
