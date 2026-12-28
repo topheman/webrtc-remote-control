@@ -1,5 +1,12 @@
 # Change Log
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [[`c4efd5f`](https://github.com/topheman/webrtc-remote-control/commit/c4efd5fd2518623f43d80dc48afdc4c002cf8395)]:
+  - @webrtc-remote-control/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
