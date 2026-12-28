@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.7.1
+
+### Patch Changes
+
+- [#111](https://github.com/topheman/webrtc-remote-control/pull/111) [`cfb495c`](https://github.com/topheman/webrtc-remote-control/commit/cfb495c672c5df48b3355d790978fb4f72d95067) Thanks [@topheman](https://github.com/topheman)! - A remote now replaces a connection that died without closing, instead of staying stuck until the page is reloaded. In Chrome, 40 seconds in another app on an Android phone was enough. The remote reconnects when `connectionState` becomes `failed` while its page is visible, or when its page is shown again and the connection is not back after 2 seconds. It emits the same `remote.disconnect`, `remote.reconnecting` and `remote.reconnect` as any other reconnection.
+
 ## 0.7.0
 
 ### Minor Changes
