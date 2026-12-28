@@ -982,6 +982,256 @@ describe("remote", () => {
       conn.emitIceState("disconnected");
 
       expect(events).toEqual([]);
+      // Ends what still watches the connection, which `close` no longer does.
+      conn.emitClose();
+    });
+  });
+
+  describe("dead connection", () => {
+    /** Changes the page's visibility, the way switching apps does. */
+    const setVisibility = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function connectAndRecord() {
+      const { peer, wrc, prepared } = await connect();
+      const events: string[] = [];
+      (
+        [
+          "remote.disconnect",
+          "remote.reconnecting",
+          "remote.reconnect",
+        ] as const
+      ).forEach((name) => {
+        wrc.on(name, () => events.push(name));
+      });
+      return { peer, wrc, prepared, events, conn: peer.lastConnection() };
+    }
+
+    it("should replace a connection that fails while the page is visible", async () => {
+      const { peer, wrc, prepared, conn, events } = await connectAndRecord();
+
+      conn.emitConnectionState("disconnected");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(events).toEqual([]);
+
+      conn.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(conn.close).toHaveBeenCalledTimes(1);
+      expect(events).toEqual(["remote.disconnect", "remote.reconnecting"]);
+      expect(prepared.isIgnorableError({ type: "peer-unavailable" })).toBe(
+        true,
+      );
+
+      peer.lastConnection().emitOpen();
+      expect(events).toEqual([
+        "remote.disconnect",
+        "remote.reconnecting",
+        "remote.reconnect",
+      ]);
+      expect(prepared.isIgnorableError({ type: "peer-unavailable" })).toBe(
+        false,
+      );
+      wrc.send({ type: "MOVE" });
+      expect(peer.lastConnection().send).toHaveBeenCalledWith({ type: "MOVE" });
+    });
+
+    it("should leave a connection that fails while the page is hidden", async () => {
+      const { conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+
+      conn.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(conn.close).not.toHaveBeenCalled();
+      expect(events).toEqual([]);
+    });
+
+    it.each(["disconnected", "failed"] as const)(
+      "should replace a connection still `%s` 2 s after the page is shown again",
+      async (state) => {
+        const { conn, events } = await connectAndRecord();
+        setVisibility("hidden");
+        conn.emitConnectionState(state);
+
+        setVisibility("visible");
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(events).toEqual([]);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(events).toEqual(["remote.disconnect", "remote.reconnecting"]);
+      },
+    );
+
+    it("should wait the 2 s when the connection fails just after the page is shown", async () => {
+      const { conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+      conn.emitConnectionState("disconnected");
+      setVisibility("visible");
+
+      conn.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(events).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(events).toEqual(["remote.disconnect", "remote.reconnecting"]);
+    });
+
+    it("should keep a failed connection that comes back within the 2 s", async () => {
+      const { peer, conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+      conn.emitConnectionState("failed");
+      setVisibility("visible");
+
+      await vi.advanceTimersByTimeAsync(400);
+      conn.emitConnectionState("connected");
+      // Only a loss that lasts counts from here on, not the first 2 s.
+      conn.emitConnectionState("disconnected");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(events).toEqual([]);
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it("should keep a connection that never dropped while the page was hidden", async () => {
+      const { peer, events } = await connectAndRecord();
+
+      setVisibility("hidden");
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(events).toEqual([]);
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it("should not reconnect when the page is hidden again within the 2 s", async () => {
+      const { conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+      conn.emitConnectionState("failed");
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(1000);
+
+      setVisibility("hidden");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(events).toEqual([]);
+
+      // The 2 s start again at the next return.
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(events).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(events).toEqual(["remote.disconnect", "remote.reconnecting"]);
+    });
+
+    it("should leave an attempt in progress alone when the page is shown again", async () => {
+      const { peer, conn, events } = await connectAndRecord();
+      conn.emitClose();
+      await vi.advanceTimersByTimeAsync(3000);
+      // The third attempt, given 4 s.
+      expect(peer.connect).toHaveBeenCalledTimes(4);
+      const attempt = peer.lastConnection();
+      attempt.emitConnectionState("connecting");
+
+      setVisibility("hidden");
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(3000);
+
+      expect(attempt.close).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(4);
+      expect(events.filter((name) => name === "remote.disconnect")).toEqual([
+        "remote.disconnect",
+      ]);
+    });
+
+    it("should emit a single `remote.disconnect` when peerjs closes the connection first", async () => {
+      const { peer, conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+      conn.emitConnectionState("disconnected");
+      setVisibility("visible");
+
+      conn.emitIceState("failed");
+      conn.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(0);
+      peer.lastConnection().emitOpen();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(events).toEqual([
+        "remote.disconnect",
+        "remote.reconnecting",
+        "remote.reconnect",
+      ]);
+      expect(peer.connect).toHaveBeenCalledTimes(2);
+    });
+
+    it("should watch the connection that replaced a dead one", async () => {
+      const { peer, conn } = await connectAndRecord();
+      conn.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(0);
+      const second = peer.lastConnection();
+      second.emitOpen();
+
+      second.emitConnectionState("failed");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(peer.connect).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      [
+        "pagehide",
+        () =>
+          window.dispatchEvent(
+            new window.PageTransitionEvent("pagehide", { persisted: true }),
+          ),
+      ],
+      ["the peer is destroyed", (peer: FakePeer) => peer.destroy()],
+    ])("should not reconnect within the 2 s after %s", async (_, end) => {
+      const { peer, conn, events } = await connectAndRecord();
+      setVisibility("hidden");
+      conn.emitConnectionState("failed");
+      setVisibility("visible");
+
+      end(peer);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(events).toEqual([]);
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+      expect(peer.reconnect).not.toHaveBeenCalled();
+    });
+
+    it("should leave no timer and no listener once the connection is closed", async () => {
+      const onDocument = {
+        add: vi.spyOn(document, "addEventListener"),
+        remove: vi.spyOn(document, "removeEventListener"),
+      };
+      const { peer, promise } = makeWrcRemote();
+      peer.emitOpen();
+      const conn = peer.lastConnection();
+      const onPeerConnection = {
+        add: vi.spyOn(conn.peerConnection, "addEventListener"),
+        remove: vi.spyOn(conn.peerConnection, "removeEventListener"),
+      };
+      conn.emitOpen();
+      await promise;
+      setVisibility("visible");
+      expect(vi.getTimerCount()).toBe(1);
+
+      peer.destroy();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(0);
+      [onDocument, onPeerConnection].forEach(({ add, remove }) => {
+        expect(add).toHaveBeenCalledTimes(1);
+        expect(remove.mock.calls).toEqual(add.mock.calls);
+      });
     });
   });
 });

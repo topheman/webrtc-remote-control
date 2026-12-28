@@ -184,3 +184,34 @@ test("a remote sees its connection to the master cut, then resumed", async ({
   await click(remote, "increment", 2);
   await expectRemoteCounters(masterPage, [remote], [2]);
 });
+
+test("a remote replaces a connection that does not come back", async ({
+  context,
+  demoMode,
+  freezable,
+}) => {
+  const { masterPage } = await openMaster(freezable.context, demoMode);
+  const remote = await openRemote(context, masterPage);
+
+  // Chromium stays at ICE `disconnected`, so peerjs never closes the
+  // connection: only `connectionState` reaches `failed`, about 10 s later.
+  freezable.freeze();
+  await expectLatestEvents(remote.page, [
+    { event: "remote.interrupted", payload: { id: remote.peerId } },
+  ]);
+  await expectLatestEventSequence(remote.page, [
+    "remote.reconnecting",
+    "remote.disconnect",
+    "remote.interrupted",
+  ]);
+
+  freezable.thaw();
+  await expectLatestEventSequence(remote.page, [
+    "remote.reconnect",
+    "remote.reconnecting",
+    "remote.disconnect",
+    "remote.interrupted",
+  ]);
+  await click(remote, "increment", 2);
+  await expectRemoteCounters(masterPage, [remote], [2]);
+});

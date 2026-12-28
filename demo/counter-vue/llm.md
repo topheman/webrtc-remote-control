@@ -539,7 +539,8 @@ back.
 
 `remote.interrupted` comes from the same outage but is not the start of a
 reconnection: the master stopped answering, the connection still exists, and it
-may recover by itself, which `remote.resumed` tells you. If it closes instead,
+may recover by itself, which `remote.resumed` tells you. If it does not come
+back, the remote replaces it without any code of yours:
 `remote.disconnect` and `remote.reconnecting` follow, and `remote.resumed` never
 comes - so clear the notice on `remote.reconnect` too. Messages sent during an
 interruption may be lost.

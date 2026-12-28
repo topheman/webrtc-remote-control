@@ -37,6 +37,8 @@ export type FakeConnection = DataConnection & {
   emitClose: () => boolean;
   emitError: (error: unknown) => boolean;
   emitIceState: (state: RTCIceConnectionState) => boolean;
+  /** Changes `connectionState` alone, the way Chrome does on a dead connection. */
+  emitConnectionState: (state: RTCPeerConnectionState) => boolean;
 };
 
 /** What the fake `peer.connect` is: peerjs's signature, narrowed to a fake connection. */
@@ -86,15 +88,20 @@ export function makeFakeConnection(
     : "from-webrtc-remote-control";
   const ee = new EventEmitter();
   let open = false;
+  const peerConnection = Object.assign(new EventTarget(), {
+    connectionState: "connected" as RTCPeerConnectionState,
+  });
   const conn = {
     peer,
     metadata,
+    peerConnection,
     on: ee.on.bind(ee),
     off: ee.off.bind(ee),
     send: vi.fn<DataConnection["send"]>(),
-    // Like peerjs, `close()` emits "close" synchronously, and only on an open
-    // connection.
+    // Like peerjs, `close()` clears `peerConnection`, then emits "close"
+    // synchronously, and only on an open connection.
     close: vi.fn<DataConnection["close"]>(() => {
+      Object.assign(conn, { peerConnection: null });
       if (!open) {
         return;
       }
@@ -117,6 +124,10 @@ export function makeFakeConnection(
         conn.close();
       }
       return ee.emit("iceStateChanged", state);
+    },
+    emitConnectionState: (state: RTCPeerConnectionState) => {
+      peerConnection.connectionState = state;
+      return peerConnection.dispatchEvent(new Event("connectionstatechange"));
     },
   } as unknown as FakeConnection;
   return conn;
