@@ -42,6 +42,14 @@ export default function Remote() {
     permissionState,
   } = useDeviceOrientation({ precision: 2, throttle: 16 });
 
+  const onRemoteInterrupted: WrcRemoteEvents["remote.interrupted"] = (
+    payload,
+  ) => {
+    console.log({ event: "remote.interrupted", payload });
+  };
+  const onRemoteResumed: WrcRemoteEvents["remote.resumed"] = (payload) => {
+    console.log({ event: "remote.resumed", payload });
+  };
   const onRemoteDisconnect: WrcRemoteEvents["remote.disconnect"] = (
     payload,
   ) => {
@@ -105,6 +113,8 @@ export default function Remote() {
         comment: "Remote connected",
         payload: { id: peer.id },
       });
+      api.on("remote.interrupted", onRemoteInterrupted);
+      api.on("remote.resumed", onRemoteResumed);
       api.on("remote.disconnect", onRemoteDisconnect);
       api.on("remote.reconnecting", onRemoteReconnecting);
       api.on("remote.reconnect", onRemoteReconnect);
@@ -116,6 +126,8 @@ export default function Remote() {
     return () => {
       console.log("Remote.tsx.cleanup");
       if (ready) {
+        api.off("remote.interrupted", onRemoteInterrupted);
+        api.off("remote.resumed", onRemoteResumed);
         api.off("remote.disconnect", onRemoteDisconnect);
         api.off("remote.reconnecting", onRemoteReconnecting);
         api.off("remote.reconnect", onRemoteReconnect);

@@ -209,7 +209,7 @@ export async function expectQrcodeMatchesRemoteLink(
  * ran too: Chromium keeps sessionStorage per tab, so each peer gets its own
  * stored id even though they share a context.
  */
-async function openRemote(
+export async function openRemote(
   context: BrowserContext,
   masterPage: Page,
 ): Promise<RemotePeer> {
@@ -233,24 +233,68 @@ async function openRemote(
   return { page, peerId };
 }
 
-export const test = base.extend<DemoOptions & { demo: ConnectedDemo }>({
+/** Opens the master page of a demo mode and waits for its peer id. */
+export async function openMaster(
+  context: BrowserContext,
+  mode: DemoMode,
+): Promise<{ masterPage: Page; masterPeerId: string }> {
+  const { url, title } = MASTER_PAGES[mode];
+  const masterPage = await context.newPage();
+  await masterPage.goto(url);
+  await expect(masterPage).toHaveTitle(title);
+  const masterPeerId = await waitForPeerId(masterPage);
+  return { masterPage, masterPeerId };
+}
+
+/** A browser of its own, which can be frozen without touching the other peers. */
+export interface FreezableBrowser {
+  context: BrowserContext;
+  /** Stops every process of the browser: its peers go silent without closing. */
+  freeze: () => void;
+  thaw: () => void;
+}
+
+export const test = base.extend<
+  DemoOptions & { demo: ConnectedDemo; freezable: FreezableBrowser }
+>({
   demoMode: ["vanilla", { option: true }],
+
+  // Chromium's network emulation does not cut an open data channel, so a frozen
+  // browser stands in for a phone that lost its network. Playwright starts the
+  // browser in its own process group, hence the negative pid.
+  freezable: async ({ browser, launchOptions, baseURL }, use) => {
+    const type = browser.browserType();
+    const server = await type.launchServer(launchOptions);
+    const { pid } = server.process();
+    if (pid === undefined) {
+      throw new Error("the second browser has no process id");
+    }
+    const freeze = () => {
+      process.kill(-pid, "SIGSTOP");
+    };
+    const thaw = () => {
+      process.kill(-pid, "SIGCONT");
+    };
+    try {
+      const connected = await type.connect(server.wsEndpoint());
+      const context = await connected.newContext({ baseURL });
+      await use({ context, freeze, thaw });
+    } finally {
+      thaw();
+      await server.close();
+    }
+  },
 
   // The Background of the old `connection.feature`: open the demo home page and
   // the master page, then connect three remotes. Teardown is Playwright's -
   // closing the context closes every page, which is what "I close every pages"
   // did by hand.
   demo: async ({ context, demoMode }, use) => {
-    const { url, title } = MASTER_PAGES[demoMode];
-
     const homePage = await context.newPage();
     await homePage.goto("/");
     await expect(homePage).toHaveTitle(/webrtc-remote-control/);
 
-    const masterPage = await context.newPage();
-    await masterPage.goto(url);
-    await expect(masterPage).toHaveTitle(title);
-    const masterPeerId = await waitForPeerId(masterPage);
+    const { masterPage, masterPeerId } = await openMaster(context, demoMode);
     await expectQrcodeMatchesRemoteLink(masterPage);
 
     const remotes: RemotePeer[] = [];

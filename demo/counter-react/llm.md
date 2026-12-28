@@ -199,7 +199,11 @@ Here's a minimal Master component:
 interface RemoteCounter {
   id: string;
   counter: number;
+  interrupted: boolean;
 }
+
+// how long a remote that stopped answering keeps its place in the list
+const INTERRUPTED_TIMEOUT_MS = 30_000;
 
 function Master() {
   // which provider is above you is what types `api`, so nothing is asserted
@@ -229,14 +233,52 @@ function Master() {
     // `ready` is the discriminant of the union the hook returns, so this
     // branch is what makes `api` and `peer` known to be there
     if (ready) {
+      const timers = new Map<string, ReturnType<typeof setTimeout>>();
+      const cancelTimer = (id: string) => {
+        clearTimeout(timers.get(id));
+        timers.delete(id);
+      };
+      const removeRemote = (id: string) => {
+        setRemotesList((prev) => prev.filter((remote) => remote.id !== id));
+      };
+
       // Handle remote connections
       api.on("remote.connect", ({ id }) => {
-        setRemotesList((prev) => [...prev, { id, counter: 0 }]);
+        setRemotesList((prev) => [
+          ...prev,
+          { id, counter: 0, interrupted: false },
+        ]);
+      });
+
+      // The remote stopped answering, but its connection may recover: keep it
+      // for a while - see "When a remote stops answering" below
+      api.on("remote.interrupted", ({ id }) => {
+        setRemotesList((prev) =>
+          prev.map((remote) =>
+            remote.id === id ? { ...remote, interrupted: true } : remote,
+          ),
+        );
+        timers.set(
+          id,
+          setTimeout(() => removeRemote(id), INTERRUPTED_TIMEOUT_MS),
+        );
+      });
+      api.on("remote.resumed", ({ id }) => {
+        cancelTimer(id);
+        setRemotesList((prev) =>
+          prev.some((remote) => remote.id === id)
+            ? prev.map((remote) =>
+                remote.id === id ? { ...remote, interrupted: false } : remote,
+              )
+            : // the timer removed it, and no `remote.connect` will come
+              [...prev, { id, counter: 0, interrupted: false }],
+        );
       });
 
       // Handle remote disconnections
       api.on("remote.disconnect", ({ id }) => {
-        setRemotesList((prev) => prev.filter((remote) => remote.id !== id));
+        cancelTimer(id);
+        removeRemote(id);
       });
 
       // Handle incoming counter commands. `data` is whatever the remote sent,
@@ -252,6 +294,10 @@ function Master() {
           );
         }
       });
+
+      return () => {
+        timers.forEach((timer) => clearTimeout(timer));
+      };
     }
   }, [ready]);
 
@@ -270,6 +316,7 @@ function Master() {
         {remotesList.map((remote) => (
           <li key={remote.id}>
             Remote {remote.id}: {remote.counter}
+            {remote.interrupted && " (not answering)"}
           </li>
         ))}
       </ul>
@@ -281,6 +328,22 @@ function Master() {
   );
 }
 ```
+
+#### When a remote stops answering
+
+A phone that loses its network, or whose browser is killed, does not close its
+connection. The master gets `remote.interrupted` a few seconds later, then
+`remote.resumed` if that same connection answers again. It is not
+`remote.disconnect`: the connection still exists, the remote is still connected
+as far as the library is concerned, and messages sent meanwhile may be lost.
+
+A `remote.disconnect` does not necessarily follow - a master running in Chrome
+may never get one - so a remote that is gone for good would stay in the list
+forever. That is what the timer in the example is for: it starts on
+`remote.interrupted` and is cancelled on `remote.resumed` and on
+`remote.disconnect`. A remote can still resume after the timer removed it, and
+no `remote.connect` is emitted then, so the `remote.resumed` handler puts it
+back.
 
 #### Showing errors
 
@@ -356,6 +419,12 @@ function Remote() {
 
   useEffect(() => {
     if (ready) {
+      api.on("remote.interrupted", () => {
+        setErrors(["The other screen is not answering..."]);
+      });
+      api.on("remote.resumed", () => {
+        setErrors(null);
+      });
       api.on("remote.reconnecting", (payload) => {
         setErrors([reconnectNotice(payload)]);
       });
@@ -381,12 +450,19 @@ function Remote() {
 }
 ```
 
-Two things are easy to get wrong here.
+Three things are easy to get wrong here.
 
 `remote.reconnect` has to undo everything the disconnection did - clear the
 errors, restore the peer id, re-send whatever state the master needs. A remote
 that came back but still shows an error is indistinguishable from one that
 never did.
+
+`remote.interrupted` comes from the same outage but is not the start of a
+reconnection: the master stopped answering, the connection still exists, and it
+may recover by itself, which `remote.resumed` tells you. If it closes instead,
+`remote.disconnect` and `remote.reconnecting` follow, and `remote.resumed` never
+comes - so clear the notice on `remote.reconnect` too. Messages sent during an
+interruption may be lost.
 
 And while the retry loop runs, peerjs emits `peer-unavailable` errors for the
 attempts that lose their race to the master re-registering. Passing those to
@@ -429,6 +505,8 @@ You should:
   sides - after filtering out what `isIgnorableError` says the library is
   already handling
 - Clean up connections in useEffect
+- Decide on the master how long a remote that stopped answering keeps its place -
+  see [When a remote stops answering](#when-a-remote-stops-answering)
 - Make sure your application correctly behaves in reconnection scenarios - see
   [Telling the user about a reconnection](#telling-the-user-about-a-reconnection)
 

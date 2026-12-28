@@ -57,6 +57,31 @@ that the mode comes from the URL hash, what `sessionStorageKey` buys you on relo
 narrows `api` and `peer`, and which responsibilities sit with this package rather than with your
 application. Paste it into your assistant's context, or point the assistant at the URL.
 
+## Interruptions
+
+When the other side stops answering without closing the connection - a phone that
+loses its network, say - `api` emits `remote.interrupted`, then `remote.resumed`
+if that same connection answers again. Both exist on the master and on the
+remote:
+
+```js
+const { api } = state.value; // once `ready` is true, `state` being from useRemote()
+
+api.on("remote.interrupted", () => {
+  errors.value = ["The other screen is not answering..."];
+});
+api.on("remote.resumed", () => {
+  errors.value = null;
+});
+```
+
+This is not `remote.disconnect`: the connection still exists, so a master keeps
+the remote and a remote does not start reconnecting. Messages sent meanwhile may
+be lost. A `remote.disconnect` does not necessarily follow, so a master that
+wants to free the remote's place needs its own timer: see
+[the core README](https://github.com/topheman/webrtc-remote-control/tree/master/packages/core#when-the-other-side-stops-answering)
+for the example.
+
 ## Reconnection
 
 A remote that loses its master retries on a backoff and emits `remote.reconnecting`

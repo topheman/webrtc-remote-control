@@ -408,4 +408,109 @@ describe("master", () => {
       expect(wrc.sendTo("remote-1", { ping: true })).toBe(null);
     });
   });
+
+  describe("interruption", () => {
+    async function connectRemote() {
+      const { peer, promise } = makeWrcMaster();
+      peer.emitOpen();
+      const wrc = await promise;
+      const events: [string, { id: string }][] = [];
+      (
+        [
+          "remote.connect",
+          "remote.disconnect",
+          "remote.interrupted",
+          "remote.resumed",
+        ] as const
+      ).forEach((name) => {
+        wrc.on(name, (payload) => events.push([name, payload]));
+      });
+      const conn = makeFakeConnection({ peer: "remote-1" });
+      peer.emitConnection(conn);
+      return { peer, wrc, conn, events };
+    }
+
+    it.each(["connected", "completed"] as const)(
+      "should emit `remote.interrupted`, then `remote.resumed` once ICE is back to `%s`",
+      async (state) => {
+        const { wrc, conn, events } = await connectRemote();
+        conn.emitOpen();
+        events.length = 0;
+
+        conn.emitIceState("disconnected");
+        expect(events).toEqual([["remote.interrupted", { id: "remote-1" }]]);
+        expect(conn.close).not.toHaveBeenCalled();
+        expect(wrc.sendTo("remote-1", { ping: true })).not.toBe(null);
+
+        conn.emitIceState(state);
+        expect(events).toEqual([
+          ["remote.interrupted", { id: "remote-1" }],
+          ["remote.resumed", { id: "remote-1" }],
+        ]);
+      },
+    );
+
+    it("should emit each event once per interruption", async () => {
+      const { conn, events } = await connectRemote();
+      conn.emitOpen();
+      events.length = 0;
+
+      conn.emitIceState("disconnected");
+      conn.emitIceState("checking");
+      conn.emitIceState("disconnected");
+      conn.emitIceState("connected");
+      conn.emitIceState("completed");
+      conn.emitIceState("disconnected");
+
+      expect(events.map(([name]) => name)).toEqual([
+        "remote.interrupted",
+        "remote.resumed",
+        "remote.interrupted",
+      ]);
+    });
+
+    it("should emit `remote.disconnect` and no `remote.resumed` when the interrupted connection closes", async () => {
+      const { conn, events } = await connectRemote();
+      conn.emitOpen();
+      events.length = 0;
+
+      conn.emitIceState("disconnected");
+      conn.emitIceState("failed");
+      conn.emitIceState("connected");
+
+      expect(events.map(([name]) => name)).toEqual([
+        "remote.interrupted",
+        "remote.disconnect",
+      ]);
+    });
+
+    it("should emit nothing for a connection that has not opened", async () => {
+      const { conn, events } = await connectRemote();
+
+      conn.emitIceState("disconnected");
+      conn.emitIceState("connected");
+      expect(events).toEqual([]);
+
+      conn.emitOpen();
+      conn.emitIceState("completed");
+      expect(events).toEqual([["remote.connect", { id: "remote-1" }]]);
+    });
+
+    it("should emit nothing for a replaced connection", async () => {
+      const { peer, conn, events } = await connectRemote();
+      conn.emitOpen();
+      conn.emitIceState("disconnected");
+      const second = makeFakeConnection({ peer: "remote-1" });
+      peer.emitConnection(second);
+      second.emitOpen();
+      events.length = 0;
+
+      conn.emitIceState("connected");
+      conn.emitIceState("disconnected");
+      expect(events).toEqual([]);
+
+      second.emitIceState("disconnected");
+      expect(events).toEqual([["remote.interrupted", { id: "remote-1" }]]);
+    });
+  });
 });

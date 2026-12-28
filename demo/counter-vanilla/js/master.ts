@@ -77,6 +77,12 @@ async function init() {
     ];
     setRemotesList(counters);
   });
+  wrcMaster.on("remote.interrupted", ({ id }) => {
+    logger.log({ event: "remote.interrupted", payload: { id } });
+  });
+  wrcMaster.on("remote.resumed", ({ id }) => {
+    logger.log({ event: "remote.resumed", payload: { id } });
+  });
   wrcMaster.on("remote.disconnect", ({ id }) => {
     logger.log({ event: "remote.disconnect", payload: { id } });
     counters = counters.filter(({ peerId }) => peerId !== id);

@@ -36,6 +36,7 @@ export type FakeConnection = DataConnection & {
   emitData: (data: unknown) => boolean;
   emitClose: () => boolean;
   emitError: (error: unknown) => boolean;
+  emitIceState: (state: RTCIceConnectionState) => boolean;
 };
 
 /** What the fake `peer.connect` is: peerjs's signature, narrowed to a fake connection. */
@@ -85,7 +86,7 @@ export function makeFakeConnection(
     : "from-webrtc-remote-control";
   const ee = new EventEmitter();
   let open = false;
-  return {
+  const conn = {
     peer,
     metadata,
     on: ee.on.bind(ee),
@@ -110,7 +111,15 @@ export function makeFakeConnection(
       return ee.emit("close");
     },
     emitError: (error: unknown) => ee.emit("error", error),
+    // In peerjs's order: the connection is closed before the state is relayed.
+    emitIceState: (state: RTCIceConnectionState) => {
+      if (state === "failed" || state === "closed") {
+        conn.close();
+      }
+      return ee.emit("iceStateChanged", state);
+    },
   } as unknown as FakeConnection;
+  return conn;
 }
 
 /**

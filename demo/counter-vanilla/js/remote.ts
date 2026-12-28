@@ -78,6 +78,12 @@ async function init() {
 
   // bind webrtc-remote-control to `peer`
   const wrcRemote = await bindConnection(peer, masterPeerId);
+  wrcRemote.on("remote.interrupted", (payload) => {
+    logger.log({ event: "remote.interrupted", payload });
+  });
+  wrcRemote.on("remote.resumed", (payload) => {
+    logger.log({ event: "remote.resumed", payload });
+  });
   wrcRemote.on("remote.disconnect", (payload) => {
     logger.log({ event: "remote.disconnect", payload });
   });

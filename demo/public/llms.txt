@@ -8,7 +8,7 @@ A page is either a master or a remote, never both, and which one it is comes fro
 
 ## Documentation
 
-- [@webrtc-remote-control/core](https://github.com/topheman/webrtc-remote-control/blob/master/packages/core/README.md): the API the bindings wrap - `prepare`, `bindConnection`, `getPeerId`, `humanizeError`, `isIgnorableError`, and the reconnection notices. Read this one first whatever framework you are on; the bindings add no concepts of their own.
+- [@webrtc-remote-control/core](https://github.com/topheman/webrtc-remote-control/blob/master/packages/core/README.md): the API the bindings wrap - `prepare`, `bindConnection`, `getPeerId`, `humanizeError`, `isIgnorableError`, the `remote.interrupted` / `remote.resumed` events, and the reconnection notices. Read this one first whatever framework you are on; the bindings add no concepts of their own.
 - [@webrtc-remote-control/react](https://github.com/topheman/webrtc-remote-control/blob/master/packages/react/README.md): `MasterProvider` / `RemoteProvider` and the `useMaster` / `useRemote` hooks.
 - [@webrtc-remote-control/vue](https://github.com/topheman/webrtc-remote-control/blob/master/packages/vue/README.md): `provideMaster` / `provideRemote` and the `useMaster` / `useRemote` composables.
 

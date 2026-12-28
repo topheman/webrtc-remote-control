@@ -1,5 +1,5 @@
 import EventEmitter from "eventemitter3";
-import type { Peer } from "peerjs";
+import type { DataConnection, Peer } from "peerjs";
 
 /**
  * The shape `humanizeError` accepts. peerjs errors carry a `type`, but the
@@ -190,6 +190,38 @@ export function onIdTakenBeforeOpen(
     peer.on("error", onError);
   }
   return stop;
+}
+
+/**
+ * Emits `remote.interrupted` when the other side of `conn` stops answering, and
+ * `remote.resumed` when that same connection answers again. `isLive` tells
+ * whether `conn` is open and still the one in use; nothing is emitted otherwise.
+ *
+ * It reads ICE `disconnected` because Chrome can stay there and never reach
+ * `failed`, the state peerjs closes the connection on. The connection is left
+ * open, since it can still recover.
+ */
+export function relayInterruptions(
+  conn: DataConnection,
+  isLive: () => boolean,
+  emit: (event: "remote.interrupted" | "remote.resumed") => void,
+): void {
+  let interrupted = false;
+  conn.on("iceStateChanged", (state) => {
+    if (!isLive()) {
+      return;
+    }
+    if (state === "disconnected" && !interrupted) {
+      interrupted = true;
+      emit("remote.interrupted");
+    } else if (
+      (state === "connected" || state === "completed") &&
+      interrupted
+    ) {
+      interrupted = false;
+      emit("remote.resumed");
+    }
+  });
 }
 
 /** How many messages received before the first `data` listener are kept. */
