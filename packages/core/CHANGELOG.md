@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.7.0
+
+### Minor Changes
+
+- [#106](https://github.com/topheman/webrtc-remote-control/pull/106) [`c4efd5f`](https://github.com/topheman/webrtc-remote-control/commit/c4efd5fd2518623f43d80dc48afdc4c002cf8395) Thanks [@topheman](https://github.com/topheman)! - Emit `remote.interrupted` when the other side stops answering, and `remote.resumed` when the same connection answers again, on both the master and the remote. The connection stays open in between, and a `remote.disconnect` does not necessarily follow: a master running in Chrome may never get one, so an application that wants to free the remote's place has to use its own timer.
+
 ## 0.6.0
 
 ### Minor Changes
