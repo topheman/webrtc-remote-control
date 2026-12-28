@@ -84,6 +84,12 @@ const onRemoteConnect: WrcMasterEvents["remote.connect"] = ({ id }) => {
     },
   ];
 };
+const onRemoteInterrupted: WrcMasterEvents["remote.interrupted"] = ({ id }) => {
+  logger.log({ event: "remote.interrupted", payload: { id } });
+};
+const onRemoteResumed: WrcMasterEvents["remote.resumed"] = ({ id }) => {
+  logger.log({ event: "remote.resumed", payload: { id } });
+};
 const onRemoteDisconnect: WrcMasterEvents["remote.disconnect"] = ({ id }) => {
   logger.log({ event: "remote.disconnect", payload: { id } });
   // eslint-disable-next-line no-shadow
@@ -134,12 +140,16 @@ watch(state, (current, _, onCleanup) => {
     payload: { id: peer.id },
   });
   api.on("remote.connect", onRemoteConnect);
+  api.on("remote.interrupted", onRemoteInterrupted);
+  api.on("remote.resumed", onRemoteResumed);
   api.on("remote.disconnect", onRemoteDisconnect);
   api.on("data", onData);
   onCleanup(() => {
     // eslint-disable-next-line no-console -- traces the teardown on purpose
     console.log("Master.vue.cleanup");
     api.off("remote.connect", onRemoteConnect);
+    api.off("remote.interrupted", onRemoteInterrupted);
+    api.off("remote.resumed", onRemoteResumed);
     api.off("remote.disconnect", onRemoteDisconnect);
     api.off("data", onData);
   });

@@ -43,6 +43,14 @@ export default function Master() {
       { alpha: 0, beta: 0, gamma: 0, peerId: id },
     ]);
   };
+  const onRemoteInterrupted: WrcMasterEvents["remote.interrupted"] = ({
+    id,
+  }) => {
+    console.log({ event: "remote.interrupted", payload: { id } });
+  };
+  const onRemoteResumed: WrcMasterEvents["remote.resumed"] = ({ id }) => {
+    console.log({ event: "remote.resumed", payload: { id } });
+  };
   const onRemoteDisconnect: WrcMasterEvents["remote.disconnect"] = ({ id }) => {
     console.log({ event: "remote.disconnect", payload: { id } });
     setRemotesList((remotes) =>
@@ -89,6 +97,8 @@ export default function Master() {
         payload: { id: peer.id },
       });
       api.on("remote.connect", onRemoteConnect);
+      api.on("remote.interrupted", onRemoteInterrupted);
+      api.on("remote.resumed", onRemoteResumed);
       api.on("remote.disconnect", onRemoteDisconnect);
       api.on("data", onData);
     }
@@ -96,6 +106,8 @@ export default function Master() {
       console.log("Master.tsx.cleanup");
       if (ready) {
         api.off("remote.connect", onRemoteConnect);
+        api.off("remote.interrupted", onRemoteInterrupted);
+        api.off("remote.resumed", onRemoteResumed);
         api.off("remote.disconnect", onRemoteDisconnect);
         api.off("data", onData);
       }

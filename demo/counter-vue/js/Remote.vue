@@ -45,6 +45,14 @@ const reversedLogs = computed(() => [...logs.value].reverse());
 // see the note in `Master.vue` about `state` narrowing `api` and `peer`
 const { state, humanizeError, isIgnorableError, reconnectNotice } = useRemote();
 
+const onRemoteInterrupted: WrcRemoteEvents["remote.interrupted"] = (
+  payload,
+) => {
+  logger.log({ event: "remote.interrupted", payload });
+};
+const onRemoteResumed: WrcRemoteEvents["remote.resumed"] = (payload) => {
+  logger.log({ event: "remote.resumed", payload });
+};
 const onRemoteDisconnect: WrcRemoteEvents["remote.disconnect"] = (payload) => {
   logger.log({ event: "remote.disconnect", payload });
 };
@@ -111,6 +119,8 @@ watch(state, (current, _, onCleanup) => {
     comment: "Remote connected",
     payload: { id: peer.id },
   });
+  api.on("remote.interrupted", onRemoteInterrupted);
+  api.on("remote.resumed", onRemoteResumed);
   api.on("remote.disconnect", onRemoteDisconnect);
   api.on("remote.reconnecting", onRemoteReconnecting);
   api.on("remote.reconnect", onRemoteReconnect);
@@ -121,6 +131,8 @@ watch(state, (current, _, onCleanup) => {
   onCleanup(() => {
     // eslint-disable-next-line no-console -- traces the teardown on purpose
     console.log("Remote.vue.cleanup");
+    api.off("remote.interrupted", onRemoteInterrupted);
+    api.off("remote.resumed", onRemoteResumed);
     api.off("remote.disconnect", onRemoteDisconnect);
     api.off("remote.reconnecting", onRemoteReconnecting);
     api.off("remote.reconnect", onRemoteReconnect);
