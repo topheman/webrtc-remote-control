@@ -5,6 +5,8 @@ import {
   expectLatestEventsUnordered,
   expectRemoteCounters,
   expectRemoteCountersUnordered,
+  openMaster,
+  openRemote,
   test,
   waitForPeerId,
 } from "./fixtures";
@@ -136,4 +138,49 @@ test("reconnects peers after a reload", async ({ demo }) => {
     demo.remotes,
     [1, 0, -1],
   );
+});
+
+test("the master sees a remote's connection cut, then resumed", async ({
+  demo,
+  freezable,
+}) => {
+  const cut = await openRemote(freezable.context, demo.masterPage);
+  const remotes = [...demo.remotes, cut];
+
+  freezable.freeze();
+  await expectLatestEvents(demo.masterPage, [
+    { event: "remote.interrupted", payload: { id: cut.peerId } },
+    { event: "remote.connect", payload: { id: cut.peerId } },
+  ]);
+  await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 0]);
+
+  freezable.thaw();
+  await expectLatestEvents(demo.masterPage, [
+    { event: "remote.resumed", payload: { id: cut.peerId } },
+    { event: "remote.interrupted", payload: { id: cut.peerId } },
+  ]);
+  await click(cut, "increment", 2);
+  await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 2]);
+});
+
+test("a remote sees its connection to the master cut, then resumed", async ({
+  context,
+  demoMode,
+  freezable,
+}) => {
+  const { masterPage } = await openMaster(freezable.context, demoMode);
+  const remote = await openRemote(context, masterPage);
+
+  freezable.freeze();
+  await expectLatestEvents(remote.page, [
+    { event: "remote.interrupted", payload: { id: remote.peerId } },
+  ]);
+
+  freezable.thaw();
+  await expectLatestEvents(remote.page, [
+    { event: "remote.resumed", payload: { id: remote.peerId } },
+    { event: "remote.interrupted", payload: { id: remote.peerId } },
+  ]);
+  await click(remote, "increment", 2);
+  await expectRemoteCounters(masterPage, [remote], [2]);
 });
