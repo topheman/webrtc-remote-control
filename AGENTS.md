@@ -85,7 +85,7 @@ Run from the repo root unless noted. The toolchain is [Vite+](https://viteplus.d
 | `pnpm test` (`vp test run`)                                    | unit tests: core, react, vue, demo                                     |
 | `pnpm run test:watch`                                          | the same suite in watch mode                                           |
 | `pnpm run test:core` / `test:react` / `test:vue` / `test:demo` | one Vitest project, with a `:watch` variant each                       |
-| `pnpm run test:e2e`                                            | Playwright suite: builds the demo, starts both servers, runs all modes |
+| `pnpm run test:e2e`                                            | Playwright suite: builds packages and demo, starts servers, runs modes |
 | `pnpm run test:e2e:install`                                    | downloads Playwright's Chromium - needed once per clone                |
 | `pnpm run test:e2e:ui` / `test:e2e:headed` / `test:e2e:report` | Playwright's UI mode, a headed run, and the last HTML report           |
 | `pnpm run peer-server`                                         | local peerjs signaling server on port 9000                             |
@@ -107,6 +107,14 @@ array starts the signaling server and the preview server and waits for both. Tho
 halves have to agree - a build pointed at `0.peerjs.com` against a local signaling server
 connects to nothing - which is why the env var is pinned in the script rather than left to
 the caller.
+
+`test:e2e` also builds core, react and vue before the demo, on every run, so the suite tests
+the packages as they are published but always from the current sources. The demo resolves them
+through their `exports`, so a build of the demo alone would silently pick up a stale `dist`.
+The `e2e` task in the root `vite.config.ts` does it with `vp run -t`, which follows the
+workspace dependency graph; `dependsOn` only runs the tasks it names. Those builds are
+`package.json` scripts, which Vite+ does not cache by default. `test:e2e:ui` and
+`test:e2e:headed` build nothing.
 
 The Node.js version CI uses comes from `.node-version`, and the package manager from
 `packageManager` in the root `package.json`. How a given machine arrives at those versions is

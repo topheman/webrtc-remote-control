@@ -52,20 +52,26 @@ export default defineConfig({
     ],
   },
 
-  // The end-to-end suite. `cache: false` because it drives real browsers
-  // against real servers, so there is no input fingerprint that makes a cached
-  // pass trustworthy. `dependsOn` is what guarantees the preview server in
-  // `demo/playwright.config.ts` has something to serve.
+  // The end-to-end suite, against packages built from the current sources. The
+  // demo resolves them through their `exports`, so a stale `dist` would be what
+  // gets tested. `cache: false` because it drives real browsers against real
+  // servers, so there is no input fingerprint that makes a cached pass
+  // trustworthy.
   run: {
     tasks: {
       e2e: {
-        // Delegates to the demo's own script rather than calling `playwright`
-        // here: a task declared at the root runs with the root package's
-        // `node_modules/.bin` on PATH, and Playwright is a dependency of the
-        // demo.
-        command: "vp run @webrtc-remote-control/demo#test:e2e",
+        command: [
+          // `-t` builds the demo's workspace dependencies first, in dependency
+          // order. `dependsOn` cannot: it runs the tasks it names, without the
+          // builds of the packages they depend on.
+          "vp run -t @webrtc-remote-control/demo#build",
+          // Delegates to the demo's own script rather than calling
+          // `playwright` here: a task declared at the root runs with the root
+          // package's `node_modules/.bin` on PATH, and Playwright is a
+          // dependency of the demo.
+          "vp run @webrtc-remote-control/demo#test:e2e",
+        ],
         cache: false,
-        dependsOn: ["@webrtc-remote-control/demo#build"],
       },
     },
   },
