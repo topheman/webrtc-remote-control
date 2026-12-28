@@ -72,5 +72,5 @@
   "engines": {
     "node": "26.x"
   },
-  "packageManager": "pnpm@12.4.1"
+  "packageManager": "pnpm@12.31.0"
 }
