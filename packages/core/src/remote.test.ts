@@ -872,4 +872,116 @@ describe("remote", () => {
       );
     });
   });
+
+  describe("interruption", () => {
+    async function connectAndRecord() {
+      const { peer, wrc } = await connect();
+      const events: [string, { id: string }][] = [];
+      (
+        [
+          "remote.disconnect",
+          "remote.reconnecting",
+          "remote.reconnect",
+          "remote.interrupted",
+          "remote.resumed",
+        ] as const
+      ).forEach((name) => {
+        wrc.on(name, (payload: { id: string }) =>
+          events.push([name, { id: payload.id }]),
+        );
+      });
+      return { peer, wrc, events, conn: peer.lastConnection() };
+    }
+
+    it.each(["connected", "completed"] as const)(
+      "should emit `remote.interrupted`, then `remote.resumed` once ICE is back to `%s`",
+      async (state) => {
+        const { peer, wrc, conn, events } = await connectAndRecord();
+
+        conn.emitIceState("disconnected");
+        await Promise.resolve();
+        expect(events).toEqual([
+          ["remote.interrupted", { id: "remote-peer-id" }],
+        ]);
+        expect(conn.close).not.toHaveBeenCalled();
+        expect(peer.connect).toHaveBeenCalledTimes(1);
+        wrc.send({ type: "MOVE" });
+        expect(conn.send).toHaveBeenCalledWith({ type: "MOVE" });
+
+        conn.emitIceState(state);
+        expect(events).toEqual([
+          ["remote.interrupted", { id: "remote-peer-id" }],
+          ["remote.resumed", { id: "remote-peer-id" }],
+        ]);
+      },
+    );
+
+    it("should emit each event once per interruption", async () => {
+      const { conn, events } = await connectAndRecord();
+
+      conn.emitIceState("disconnected");
+      conn.emitIceState("checking");
+      conn.emitIceState("disconnected");
+      conn.emitIceState("connected");
+      conn.emitIceState("completed");
+      conn.emitIceState("disconnected");
+
+      expect(events.map(([name]) => name)).toEqual([
+        "remote.interrupted",
+        "remote.resumed",
+        "remote.interrupted",
+      ]);
+    });
+
+    it("should reconnect without a `remote.resumed` when the interrupted connection closes", async () => {
+      const { peer, conn, events } = await connectAndRecord();
+
+      conn.emitIceState("disconnected");
+      conn.emitIceState("failed");
+      // Before the microtask that starts the reconnection.
+      conn.emitIceState("connected");
+      await Promise.resolve();
+      peer.lastConnection().emitOpen();
+
+      expect(events.map(([name]) => name)).toEqual([
+        "remote.interrupted",
+        "remote.disconnect",
+        "remote.reconnecting",
+        "remote.reconnect",
+      ]);
+    });
+
+    it("should emit nothing for an attempt that has not opened", async () => {
+      const { peer, conn, events } = await connectAndRecord();
+      conn.emitClose();
+      await Promise.resolve();
+      const second = peer.lastConnection();
+      events.length = 0;
+
+      second.emitIceState("disconnected");
+      second.emitIceState("connected");
+      expect(events).toEqual([]);
+
+      second.emitOpen();
+      second.emitIceState("completed");
+      expect(events.map(([name]) => name)).toEqual(["remote.reconnect"]);
+    });
+
+    it("should emit nothing for a superseded connection", async () => {
+      const { conn, events } = await connectAndRecord();
+      conn.emitIceState("disconnected");
+      events.length = 0;
+      // Retires the attempt; the fake is kept from closing so that only the
+      // generation can silence it.
+      conn.close.mockImplementation(() => {});
+      window.dispatchEvent(
+        new window.PageTransitionEvent("pagehide", { persisted: true }),
+      );
+
+      conn.emitIceState("connected");
+      conn.emitIceState("disconnected");
+
+      expect(events).toEqual([]);
+    });
+  });
 });

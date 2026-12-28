@@ -116,6 +116,63 @@ Only `data` is queued. A master that subscribes late can receive `data` from a
 remote whose `remote.connect` it never saw, so do not assume every `id` is
 already known.
 
+### When the other side stops answering
+
+A phone that loses its network, or whose browser is killed, does not close its
+connection. Two events, emitted on the master and on the remote, tell you about
+it. Both carry `id`, the remote's id:
+
+- `remote.interrupted`: the other side stopped answering. The browser takes a few
+  seconds to notice, so a shorter cut emits nothing.
+- `remote.resumed`: the same connection answers again.
+
+An interruption is not a disconnection:
+
+|                              | `remote.interrupted`                              | `remote.disconnect`                                    |
+| ---------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| The connection               | still exists, and may recover by itself           | is closed                                              |
+| On the master                | the remote is still connected, `sendAll` included | the remote is gone                                     |
+| On the remote                | nothing is retried                                | it starts reconnecting, see the next section           |
+| What comes next, if anything | `remote.resumed` or `remote.disconnect`           | `remote.connect` (master), `remote.reconnect` (remote) |
+
+Messages sent during an interruption may be lost.
+
+Do not count on a `remote.disconnect` to follow: a master running in Chrome may
+never get one, even when the remote is gone for good. To free the place of a
+remote that does not come back, start your own timer on `remote.interrupted`, and
+cancel it on `remote.resumed` and on `remote.disconnect`:
+
+```js
+const timers = new Map();
+
+function cancelTimer(id) {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+}
+
+api.on("remote.connect", ({ id }) => {
+  addPlayer(id);
+});
+api.on("remote.interrupted", ({ id }) => {
+  timers.set(
+    id,
+    setTimeout(() => removePlayer(id), 30_000),
+  );
+});
+api.on("remote.resumed", ({ id }) => {
+  cancelTimer(id);
+  // the timer may have removed it, and no `remote.connect` is emitted here
+  addPlayer(id);
+});
+api.on("remote.disconnect", ({ id }) => {
+  cancelTimer(id);
+  removePlayer(id);
+});
+```
+
+`addPlayer` and `removePlayer` are yours, and must accept an id that is already
+added or already removed.
+
 ### Telling the user about a reconnection
 
 A remote that loses its master retries on a backoff - 1s, 2s, 4s, then 8s

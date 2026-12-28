@@ -6,6 +6,7 @@ import {
   makeConnectionFilterUtilities,
   makeReconnectNotice,
   reconnectDelay,
+  relayInterruptions,
 } from "./common.js";
 import type {
   GetPeerIdType,
@@ -47,6 +48,10 @@ export interface WrcRemoteEvents {
    */
   "remote.reconnecting": (payload: ReconnectingPayload) => void;
   "remote.reconnect": (payload: { id: string }) => void;
+  /** The other side stopped answering. The connection is still open and may recover. */
+  "remote.interrupted": (payload: { id: string }) => void;
+  /** The same connection answers again. */
+  "remote.resumed": (payload: { id: string }) => void;
   data: (payload: { from: "master" }, data: unknown) => void;
 }
 
@@ -196,10 +201,12 @@ export default function prepare<TReconnecting = string, TStalled = string>({
           conn = null;
           let attemptConn: DataConnection | null = null;
           const connectToMaster = () => {
+            let opened = false;
             const newConn = makePeerConnection(peer, masterPeerId, ee, () => {
               if (!isCurrent()) {
                 return;
               }
+              opened = true;
               // Connected: the outage is over, so the loop stops and the next
               // one starts from the first delay again.
               clearRetryTimer();
@@ -211,7 +218,13 @@ export default function prepare<TReconnecting = string, TStalled = string>({
             });
             attemptConn = newConn;
             conn = newConn;
+            relayInterruptions(
+              newConn,
+              () => opened && isCurrent(),
+              (event) => ee.emit(event, { id: remoteId }),
+            );
             newConn.on("close", () => {
+              opened = false;
               if (!isCurrent()) {
                 return;
               }

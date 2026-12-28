@@ -254,6 +254,7 @@ Here's a minimal Master component:
     <ul>
       <li v-for="remote in remotesList" :key="remote.id">
         Remote {{ remote.id }}: {{ remote.counter }}
+        <span v-if="remote.interrupted">(not answering)</span>
       </li>
     </ul>
 
@@ -269,7 +270,11 @@ import type { WrcMasterEvents } from "@webrtc-remote-control/core/master";
 interface RemoteCounter {
   id: string;
   counter: number;
+  interrupted: boolean;
 }
+
+// how long a remote that stopped answering keeps its place in the list
+const INTERRUPTED_TIMEOUT_MS = 30_000;
 
 const peerId = ref<string | null>(null);
 const remotesList = ref<RemoteCounter[]>([]);
@@ -280,11 +285,44 @@ const total = computed(() =>
 
 const { state, humanizeError, isIgnorableError } = useMaster();
 
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const cancelTimer = (id: string) => {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+};
+const removeRemote = (id: string) => {
+  remotesList.value = remotesList.value.filter((remote) => remote.id !== id);
+};
+
 const onRemoteConnect: WrcMasterEvents["remote.connect"] = ({ id }) => {
-  remotesList.value = [...remotesList.value, { id, counter: 0 }];
+  remotesList.value = [
+    ...remotesList.value,
+    { id, counter: 0, interrupted: false },
+  ];
+};
+// the remote stopped answering, but its connection may recover: keep it for a
+// while - see "When a remote stops answering" below
+const onRemoteInterrupted: WrcMasterEvents["remote.interrupted"] = ({ id }) => {
+  remotesList.value = remotesList.value.map((remote) =>
+    remote.id === id ? { ...remote, interrupted: true } : remote,
+  );
+  timers.set(
+    id,
+    setTimeout(() => removeRemote(id), INTERRUPTED_TIMEOUT_MS),
+  );
+};
+const onRemoteResumed: WrcMasterEvents["remote.resumed"] = ({ id }) => {
+  cancelTimer(id);
+  remotesList.value = remotesList.value.some((remote) => remote.id === id)
+    ? remotesList.value.map((remote) =>
+        remote.id === id ? { ...remote, interrupted: false } : remote,
+      )
+    : // the timer removed it, and no `remote.connect` will come
+      [...remotesList.value, { id, counter: 0, interrupted: false }];
 };
 const onRemoteDisconnect: WrcMasterEvents["remote.disconnect"] = ({ id }) => {
-  remotesList.value = remotesList.value.filter((remote) => remote.id !== id);
+  cancelTimer(id);
+  removeRemote(id);
 };
 // `data` is whatever the remote sent, so it arrives as `unknown` and you
 // narrow it yourself
@@ -324,12 +362,17 @@ watch(state, (current, _, onCleanup) => {
   const { api, peer } = current;
   peerId.value = peer.id;
   api.on("remote.connect", onRemoteConnect);
+  api.on("remote.interrupted", onRemoteInterrupted);
+  api.on("remote.resumed", onRemoteResumed);
   api.on("remote.disconnect", onRemoteDisconnect);
   api.on("data", onData);
   onCleanup(() => {
     api.off("remote.connect", onRemoteConnect);
+    api.off("remote.interrupted", onRemoteInterrupted);
+    api.off("remote.resumed", onRemoteResumed);
     api.off("remote.disconnect", onRemoteDisconnect);
     api.off("data", onData);
+    timers.forEach((timer) => clearTimeout(timer));
   });
 });
 </script>
@@ -338,6 +381,22 @@ watch(state, (current, _, onCleanup) => {
 Naming the handlers rather than passing inline arrows is what makes the
 `onCleanup` above able to unsubscribe them: `api.off` needs the same reference
 `api.on` was given.
+
+#### When a remote stops answering
+
+A phone that loses its network, or whose browser is killed, does not close its
+connection. The master gets `remote.interrupted` a few seconds later, then
+`remote.resumed` if that same connection answers again. It is not
+`remote.disconnect`: the connection still exists, the remote is still connected
+as far as the library is concerned, and messages sent meanwhile may be lost.
+
+A `remote.disconnect` does not necessarily follow - a master running in Chrome
+may never get one - so a remote that is gone for good would stay in the list
+forever. That is what the timer in the example is for: it starts on
+`remote.interrupted` and is cancelled on `remote.resumed` and on
+`remote.disconnect`. A remote can still resume after the timer removed it, and
+no `remote.connect` is emitted then, so the `remote.resumed` handler puts it
+back.
 
 #### Showing errors
 
@@ -436,14 +495,24 @@ watch(state, (current, _, onCleanup) => {
     return;
   }
   const { api } = current;
+  api.on("remote.interrupted", onRemoteInterrupted);
+  api.on("remote.resumed", onRemoteResumed);
   api.on("remote.reconnecting", onRemoteReconnecting);
   api.on("remote.reconnect", onRemoteReconnect);
   onCleanup(() => {
+    api.off("remote.interrupted", onRemoteInterrupted);
+    api.off("remote.resumed", onRemoteResumed);
     api.off("remote.reconnecting", onRemoteReconnecting);
     api.off("remote.reconnect", onRemoteReconnect);
   });
 });
 
+const onRemoteInterrupted: WrcRemoteEvents["remote.interrupted"] = () => {
+  errors.value = ["The other screen is not answering..."];
+};
+const onRemoteResumed: WrcRemoteEvents["remote.resumed"] = () => {
+  errors.value = null;
+};
 const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
   payload,
 ) => {
@@ -460,13 +529,20 @@ const onPeerError = (error: Error) => {
 };
 ```
 
-Two things are easy to get wrong here.
+Three things are easy to get wrong here.
 
 `remote.reconnect` has to undo everything the disconnection did - clear the
 errors, restore the peer id, re-send whatever state the master needs. A remote
 that came back but still shows an error is indistinguishable from one that
 never did. Its payload carries the id, so that handler is where you put the id
 back.
+
+`remote.interrupted` comes from the same outage but is not the start of a
+reconnection: the master stopped answering, the connection still exists, and it
+may recover by itself, which `remote.resumed` tells you. If it closes instead,
+`remote.disconnect` and `remote.reconnecting` follow, and `remote.resumed` never
+comes - so clear the notice on `remote.reconnect` too. Messages sent during an
+interruption may be lost.
 
 And while the retry loop runs, peerjs emits `peer-unavailable` errors for the
 attempts that lose their race to the master re-registering. Passing those to
@@ -510,6 +586,8 @@ You should:
 - Implement proper error handling, using the `humanizeError` function, on both
   sides - after filtering out what `isIgnorableError` says the library is
   already handling
+- Decide on the master how long a remote that stopped answering keeps its place -
+  see [When a remote stops answering](#when-a-remote-stops-answering)
 - Make sure your application correctly behaves in reconnection scenarios - see
   [Telling the user about a reconnection](#telling-the-user-about-a-reconnection)
 

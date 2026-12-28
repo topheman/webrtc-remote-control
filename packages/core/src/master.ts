@@ -1,7 +1,7 @@
 import type EventEmitter from "eventemitter3";
 import type { DataConnection, Peer } from "peerjs";
 
-import { DataQueueEmitter } from "./common.js";
+import { DataQueueEmitter, relayInterruptions } from "./common.js";
 import type {
   GetPeerIdType,
   HumanizeErrorType,
@@ -19,6 +19,10 @@ export { prepareUtils } from "./common.js";
 export interface WrcMasterEvents {
   "remote.connect": (payload: { id: string }) => void;
   "remote.disconnect": (payload: { id: string }) => void;
+  /** The other side stopped answering. The connection is still open and may recover. */
+  "remote.interrupted": (payload: { id: string }) => void;
+  /** The same connection answers again. */
+  "remote.resumed": (payload: { id: string }) => void;
   data: (payload: { id: string; from: "remote" }, data: unknown) => void;
 }
 
@@ -101,6 +105,11 @@ export default function prepare({
           conn.on("data", (data) => {
             ee.relayData({ id: conn.peer, from: "remote" }, data);
           });
+          relayInterruptions(
+            conn,
+            () => announced && connections.get(conn.peer) === conn,
+            (event) => ee.emit(event, { id: conn.peer }),
+          );
           conn.on("close", () => {
             // A connection already superseded in the map must not evict its
             // replacement, nor announce a disconnect for a peer that never
