@@ -935,19 +935,40 @@ describe("remote", () => {
       expect(peer.reconnect).toHaveBeenCalledTimes(1);
     });
 
-    it("should not connect for an attempt abandoned while rejoining", async () => {
+    // peerjs drops an offer made before its socket is open, without an error.
+    it("should not connect until the server is rejoined, even when an attempt times out first", async () => {
+      vi.useFakeTimers();
+      const { peer, wrc } = await connect();
+      const onReconnect = vi.fn<() => void>();
+      wrc.on("remote.reconnect", onReconnect);
+      peer.emitDisconnected();
+      peer.lastConnection().emitClose();
+      await Promise.resolve();
+
+      vi.advanceTimersByTime(1000);
+      expect(peer.disconnected).toBe(false);
+      expect(peer.reconnect).toHaveBeenCalledTimes(1);
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+
+      // Only the attempt in progress connects, not the one that timed out.
+      peer.emitOpen();
+      expect(peer.connect).toHaveBeenCalledTimes(2);
+      peer.lastConnection().emitOpen();
+      expect(onReconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it("should rejoin again when rejoining fails", async () => {
       vi.useFakeTimers();
       const { peer } = await connect();
       peer.emitDisconnected();
       peer.lastConnection().emitClose();
       await Promise.resolve();
-      // The first attempt times out while the peer is still off the server,
-      // and the second one asks to rejoin again.
+      peer.emitDisconnected();
+
       vi.advanceTimersByTime(1000);
       expect(peer.reconnect).toHaveBeenCalledTimes(2);
 
       peer.emitOpen();
-
       expect(peer.connect).toHaveBeenCalledTimes(2);
     });
 
