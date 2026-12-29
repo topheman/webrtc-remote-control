@@ -1352,11 +1352,13 @@ describe("remote", () => {
     });
   });
 
-  describe("page shown again during a reconnection", () => {
+  describe("starting over during a reconnection", () => {
     const transition = (type: "pagehide" | "pageshow") =>
       window.dispatchEvent(
         new window.PageTransitionEvent(type, { persisted: true }),
       );
+    const setNetwork = (type: "online" | "offline") =>
+      window.dispatchEvent(new Event(type));
 
     beforeEach(() => {
       vi.useFakeTimers();
@@ -1376,147 +1378,201 @@ describe("remote", () => {
       return { peer, events };
     }
 
-    /** Loses the connection while the page is hidden, up to the third attempt, given 4 s. */
-    async function reachThirdAttempt() {
-      const { peer, events } = await connectAndRecord();
-      setVisibility("hidden");
-      peer.lastConnection().emitClose();
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(events).toEqual([
-        "disconnect",
-        "reconnecting #1, 1000 ms",
-        "reconnecting #2, 2000 ms",
-        "reconnecting #3, 4000 ms",
-      ]);
-      events.length = 0;
-      peer.connect.mockClear();
-      return { peer, events };
-    }
+    describe.each([
+      {
+        when: "the page is shown again",
+        leave: () => setVisibility("hidden"),
+        comeBack: () => setVisibility("visible"),
+      },
+      {
+        when: "the network comes back",
+        leave: () => setNetwork("offline"),
+        comeBack: () => setNetwork("online"),
+      },
+    ])("when $when", ({ leave, comeBack }) => {
+      /** Loses the connection after `leave`, up to the third attempt, given 4 s. */
+      async function reachThirdAttempt() {
+        const { peer, events } = await connectAndRecord();
+        leave();
+        peer.lastConnection().emitClose();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(events).toEqual([
+          "disconnect",
+          "reconnecting #1, 1000 ms",
+          "reconnecting #2, 2000 ms",
+          "reconnecting #3, 4000 ms",
+        ]);
+        events.length = 0;
+        peer.connect.mockClear();
+        return { peer, events };
+      }
 
-    it("should start a new attempt at once, from the first delay", async () => {
-      const { peer, events } = await reachThirdAttempt();
-      const abandoned = peer.lastConnection();
+      it("should start a new attempt at once, from the first delay", async () => {
+        const { peer, events } = await reachThirdAttempt();
+        const abandoned = peer.lastConnection();
 
-      setVisibility("visible");
-      expect(abandoned.close).toHaveBeenCalledTimes(1);
-      expect(peer.connect).toHaveBeenCalledTimes(1);
-      expect(events).toEqual(["reconnecting #1, 1000 ms"]);
+        comeBack();
+        expect(abandoned.close).toHaveBeenCalledTimes(1);
+        expect(peer.connect).toHaveBeenCalledTimes(1);
+        expect(events).toEqual(["reconnecting #1, 1000 ms"]);
 
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(events).toEqual([
-        "reconnecting #1, 1000 ms",
-        "reconnecting #2, 2000 ms",
-      ]);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(events).toEqual([
+          "reconnecting #1, 1000 ms",
+          "reconnecting #2, 2000 ms",
+        ]);
 
-      peer.lastConnection().emitOpen();
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(events.slice(2)).toEqual(["reconnect"]);
-    });
+        peer.lastConnection().emitOpen();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(events.slice(2)).toEqual(["reconnect"]);
+      });
 
-    it("should ignore the abandoned attempt opening late", async () => {
-      const { peer, events } = await reachThirdAttempt();
-      const abandoned = peer.lastConnection();
+      it("should ignore the abandoned attempt opening late", async () => {
+        const { peer, events } = await reachThirdAttempt();
+        const abandoned = peer.lastConnection();
 
-      setVisibility("visible");
-      abandoned.emitOpen();
+        comeBack();
+        abandoned.emitOpen();
 
-      expect(events).toEqual(["reconnecting #1, 1000 ms"]);
-    });
+        expect(events).toEqual(["reconnecting #1, 1000 ms"]);
+      });
 
-    it("should restart at each return", async () => {
-      const { events } = await reachThirdAttempt();
+      it("should restart at each return", async () => {
+        const { events } = await reachThirdAttempt();
 
-      setVisibility("visible");
-      await vi.advanceTimersByTimeAsync(1000);
-      setVisibility("hidden");
-      setVisibility("visible");
+        comeBack();
+        await vi.advanceTimersByTimeAsync(1000);
+        leave();
+        comeBack();
 
-      expect(events).toEqual([
-        "reconnecting #1, 1000 ms",
-        "reconnecting #2, 2000 ms",
-        "reconnecting #1, 1000 ms",
-      ]);
-    });
+        expect(events).toEqual([
+          "reconnecting #1, 1000 ms",
+          "reconnecting #2, 2000 ms",
+          "reconnecting #1, 1000 ms",
+        ]);
+      });
 
-    it("should keep waiting for a signaling server it is already rejoining", async () => {
-      const { peer, events } = await connectAndRecord();
-      setVisibility("hidden");
-      peer.emitDisconnected();
-      peer.lastConnection().emitClose();
-      await vi.advanceTimersByTimeAsync(3000);
-      peer.connect.mockClear();
+      it("should keep waiting for a signaling server it is already rejoining", async () => {
+        const { peer, events } = await connectAndRecord();
+        leave();
+        peer.emitDisconnected();
+        peer.lastConnection().emitClose();
+        await vi.advanceTimersByTimeAsync(3000);
+        peer.connect.mockClear();
 
-      setVisibility("visible");
-      expect(peer.reconnect).toHaveBeenCalledTimes(1);
-      expect(peer.connect).not.toHaveBeenCalled();
+        comeBack();
+        expect(peer.reconnect).toHaveBeenCalledTimes(1);
+        expect(peer.connect).not.toHaveBeenCalled();
 
-      peer.emitOpen();
-      expect(peer.connect).toHaveBeenCalledTimes(1);
-      peer.lastConnection().emitOpen();
-      expect(events.slice(-2)).toEqual([
-        "reconnecting #1, 1000 ms",
-        "reconnect",
-      ]);
+        peer.emitOpen();
+        expect(peer.connect).toHaveBeenCalledTimes(1);
+        peer.lastConnection().emitOpen();
+        expect(events.slice(-2)).toEqual([
+          "reconnecting #1, 1000 ms",
+          "reconnect",
+        ]);
+      });
+
+      it("should do nothing once reconnected", async () => {
+        const { peer, events } = await reachThirdAttempt();
+        peer.lastConnection().emitOpen();
+
+        comeBack();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(events).toEqual(["reconnect"]);
+        expect(peer.connect).not.toHaveBeenCalled();
+      });
+
+      it("should leave the retries of a first connection alone", async () => {
+        const { peer } = makeWrcRemote();
+        peer.emitOpen();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(peer.connect).toHaveBeenCalledTimes(2);
+
+        leave();
+        comeBack();
+        await vi.advanceTimersByTimeAsync(1999);
+
+        expect(peer.connect).toHaveBeenCalledTimes(2);
+      });
+
+      it("should do nothing after pagehide", async () => {
+        const { peer, events } = await reachThirdAttempt();
+        transition("pagehide");
+
+        comeBack();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(events).toEqual([]);
+        expect(peer.connect).not.toHaveBeenCalled();
+      });
+
+      it("should do nothing once the peer is destroyed", async () => {
+        const { peer, events } = await reachThirdAttempt();
+        peer.destroy();
+
+        comeBack();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(events).toEqual([]);
+        expect(peer.connect).not.toHaveBeenCalled();
+        expect(peer.reconnect).not.toHaveBeenCalled();
+      });
+
+      it("should leave an attempt on its first delay alone", async () => {
+        const { peer, events } = await connectAndRecord();
+        leave();
+        peer.lastConnection().emitClose();
+        await vi.advanceTimersByTimeAsync(999);
+        const attempt = peer.lastConnection();
+
+        comeBack();
+
+        expect(attempt.close).not.toHaveBeenCalled();
+        expect(events).toEqual(["disconnect", "reconnecting #1, 1000 ms"]);
+      });
     });
 
     it("should leave the attempt alone when the page is hidden", async () => {
       const { peer, events } = await connectAndRecord();
       peer.lastConnection().emitClose();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(3000);
       const attempt = peer.lastConnection();
+      events.length = 0;
 
       setVisibility("hidden");
 
       expect(attempt.close).not.toHaveBeenCalled();
-      expect(events).toEqual(["disconnect", "reconnecting #1, 1000 ms"]);
-    });
-
-    it("should do nothing once reconnected", async () => {
-      const { peer, events } = await reachThirdAttempt();
-      peer.lastConnection().emitOpen();
-
-      setVisibility("visible");
-      await vi.advanceTimersByTimeAsync(60_000);
-
-      expect(events).toEqual(["reconnect"]);
-      expect(peer.connect).not.toHaveBeenCalled();
-    });
-
-    it("should leave the retries of a first connection alone", async () => {
-      const { peer } = makeWrcRemote();
-      peer.emitOpen();
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(peer.connect).toHaveBeenCalledTimes(2);
-
-      setVisibility("hidden");
-      setVisibility("visible");
-      await vi.advanceTimersByTimeAsync(1999);
-
-      expect(peer.connect).toHaveBeenCalledTimes(2);
-    });
-
-    it("should do nothing after pagehide", async () => {
-      const { peer, events } = await reachThirdAttempt();
-      transition("pagehide");
-
-      setVisibility("visible");
-      await vi.advanceTimersByTimeAsync(60_000);
-
       expect(events).toEqual([]);
-      expect(peer.connect).not.toHaveBeenCalled();
     });
 
-    it("should do nothing once the peer is destroyed", async () => {
-      const { peer, events } = await reachThirdAttempt();
-      peer.destroy();
+    it.each([
+      [
+        "the page then the network",
+        [() => setVisibility("visible"), () => setNetwork("online")],
+      ],
+      [
+        "the network then the page",
+        [() => setNetwork("online"), () => setVisibility("visible")],
+      ],
+    ])(
+      "should start a single attempt when both come back, %s",
+      async (_, comeBack) => {
+        const { peer, events } = await connectAndRecord();
+        setVisibility("hidden");
+        setNetwork("offline");
+        peer.lastConnection().emitClose();
+        await vi.advanceTimersByTimeAsync(3000);
+        events.length = 0;
+        peer.connect.mockClear();
 
-      setVisibility("visible");
-      await vi.advanceTimersByTimeAsync(60_000);
+        comeBack.forEach((send) => send());
 
-      expect(events).toEqual([]);
-      expect(peer.connect).not.toHaveBeenCalled();
-      expect(peer.reconnect).not.toHaveBeenCalled();
-    });
+        expect(events).toEqual(["reconnecting #1, 1000 ms"]);
+        expect(peer.connect).toHaveBeenCalledTimes(1);
+      },
+    );
 
     // Both orders, so that nothing relies on the one a browser follows.
     it.each([
@@ -1528,8 +1584,12 @@ describe("remote", () => {
         "pageshow then visibilitychange",
         [() => transition("pageshow"), () => setVisibility("visible")],
       ],
+      [
+        "pageshow then online",
+        [() => transition("pageshow"), () => setNetwork("online")],
+      ],
     ])(
-      "should start a single attempt when the back/forward cache sends %s",
+      "should start a single attempt when the back/forward cache restores the page, %s",
       async (_, restore) => {
         const { peer, events } = await connectAndRecord();
         transition("pagehide");

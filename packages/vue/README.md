@@ -88,8 +88,8 @@ for the example.
 
 A remote that loses its master retries on a backoff and emits `remote.reconnecting`
 before each attempt, then `remote.reconnect` once it is back. When the page
-is shown again meanwhile, it retries at once and the backoff starts over. `useRemote`
-hands out a `reconnectNotice` that turns that payload into something to show:
+is shown again or the network comes back meanwhile, it retries at once and the backoff
+starts over. `useRemote` hands out a `reconnectNotice` that turns that payload into something to show:
 
 ```js
 const { reconnectNotice } = useRemote();

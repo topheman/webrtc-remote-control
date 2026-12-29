@@ -199,9 +199,11 @@ repeatedly - and emits `remote.reconnecting` before each attempt, then
 `remote.reconnect` once it is back. The payload carries `id`, the `attempt`
 number, and `nextDelayMs`, the wait before the next try.
 
-When the page is shown again during a reconnection, the remote does not wait for
-the end of the current delay: it starts a new attempt at once, and the backoff
-starts over. `attempt` goes back to 1, without another `remote.disconnect`.
+When the page is shown again or the network comes back (the window's `online`
+event) during a reconnection, the remote does not wait for the end of the current
+delay: it starts a new attempt at once, and the backoff starts over. `attempt`
+goes back to 1, without another `remote.disconnect`. An attempt still on its
+first delay, 1 second, is left to finish.
 
 A first connection that stalls is retried on the same backoff, silently, since
 `bindConnection` has not resolved yet. A `peer-unavailable` ends those retries:

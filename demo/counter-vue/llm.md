@@ -466,9 +466,9 @@ const increment = () => {
 
 A remote that loses its master retries on a backoff - 1s, 2s, 4s, then 8s
 repeatedly - and emits `remote.reconnecting` before each attempt, then
-`remote.reconnect` once it is back. When the page is shown again meanwhile, it
-retries at once and `attempt` starts over from 1, without another
-`remote.disconnect`. `useRemote` gives you `humanizeError` for
+`remote.reconnect` once it is back. When the page is shown again or the
+network comes back meanwhile, it retries at once and `attempt` starts over from 1,
+without another `remote.disconnect`. `useRemote` gives you `humanizeError` for
 errors and `reconnectNotice` for these - the wording is yours, the "is it still
 worth waiting" threshold is core's.
 

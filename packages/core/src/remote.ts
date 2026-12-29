@@ -45,7 +45,8 @@ export interface WrcRemoteEvents {
    * `nextDelayMs` is how long this attempt is given before it is abandoned, so
    * an application can show a quiet notice at first and escalate to "try
    * reloading" once the delay has reached its ceiling. Both start over when
-   * the page is shown again before the connection is back.
+   * the page is shown again, or the network comes back, before the connection
+   * does.
    */
   "remote.reconnecting": (payload: ReconnectingPayload) => void;
   "remote.reconnect": (payload: { id: string }) => void;
@@ -389,6 +390,18 @@ export default function prepare<TReconnecting = string, TStalled = string>({
           clearRetryTimer();
           conn?.close();
         };
+        // Replaces the attempt in progress with a new one, from the first
+        // delay. The timer only runs during an attempt, which leaves out an open
+        // connection and a page that `pagehide` disconnected. An attempt on its
+        // first delay is left alone, so two events arriving together start one.
+        const startOver = () => {
+          if (retryTimer === null || attempt === 0) {
+            return;
+          }
+          abandonConnection();
+          attempt = 0;
+          reconnect();
+        };
         // Closes the connection when the page goes away, and reconnects if the
         // back/forward cache restores it.
         //
@@ -396,33 +409,25 @@ export default function prepare<TReconnecting = string, TStalled = string>({
         // the bfcache without firing `beforeunload`, and a frozen page keeps
         // its connection open, so the master would list it indefinitely.
         //
-        // A page shown again during a reconnection starts over at once: the
-        // delays grew while nobody was looking, up to 8 s.
+        // A reconnection starts over at once when the page is shown again or the
+        // network comes back: the delay may have grown to 8 s by then. Both are
+        // needed, since iOS opens Control Center without hiding the page.
         const listenToPageLifecycle = () => {
-          let wasHidden = document.visibilityState === "hidden";
           window.addEventListener("pagehide", abandonConnection);
           window.addEventListener("pageshow", (event) => {
             if (!event.persisted) {
               return;
             }
-            // A `visibilitychange` that follows must not start over again.
-            wasHidden = false;
             attempt = 0;
             ee.emit("remote.disconnect", { id: remoteId });
             reconnect();
           });
           document.addEventListener("visibilitychange", () => {
-            const isShownAgain =
-              wasHidden && document.visibilityState === "visible";
-            wasHidden = document.visibilityState === "hidden";
-            // The timer only runs during an attempt, which leaves out an open
-            // connection and a page that `pagehide` disconnected.
-            if (isShownAgain && retryTimer !== null) {
-              abandonConnection();
-              attempt = 0;
-              reconnect();
+            if (document.visibilityState === "visible") {
+              startOver();
             }
           });
+          window.addEventListener("online", startOver);
         };
         // `once`, because `peer.reconnect()` makes peerjs emit "open" again,
         // and that one is handled by the attempt that requested it.

@@ -4,7 +4,7 @@ Paths and commands below are relative to the repo root.
 
 End-to-end tests are Playwright, in `demo/e2e`, configured by `demo/playwright.config.ts`.
 `demo/e2e/fixtures.ts` holds the `demo` fixture, which opens the master page and connects
-three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the nine
+three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the ten
 scenarios. The three that cut a connection use the `freezable` fixture: a second Chromium
 whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go silent without closing
 anything. CDP's network emulation (`offline`, `packetLoss`) was tried first and does not
@@ -22,6 +22,8 @@ remote waits for a slow signaling server instead of sending it an offer PeerJS d
 Every Playwright page reports itself visible, so `setVisibility` fakes `visibilityState` and
 its event for the scenario of a page shown again during a reconnection. It suspends nothing,
 unlike a phone. An open connection found dead on return is covered by core's unit tests alone.
+The same scenario runs a second time for a network that comes back, with Playwright's
+`setOffline`, which does fire `offline` and `online` and refuses new signaling sockets.
 
 `demo/e2e/id-taken.spec.ts` reloads a peer while Node holds its id on the signaling server,
 so the page gets `ID-TAKEN` the way it does when the server has not yet seen the old socket
