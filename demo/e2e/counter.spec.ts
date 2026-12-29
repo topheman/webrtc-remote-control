@@ -212,6 +212,40 @@ test("a remote that only lost the signaling server stays usable", async ({
   expect(await readErrors(remote.page)).toEqual([]);
 });
 
+test("a remote reconnects as soon as a slow signaling server answers", async ({
+  context,
+  demoMode,
+}) => {
+  const { masterPage } = await openMaster(context, demoMode);
+  let heldPeerId: string | undefined;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const cutSignaling = await routeSignaling(context, (peerId) =>
+    peerId === heldPeerId ? released : undefined,
+  );
+  const remote = await openRemote(context, masterPage);
+  const countAttempts = async () =>
+    (await readEvents(remote.page)).filter(
+      ({ event }) => event === "remote.reconnecting",
+    ).length;
+
+  heldPeerId = remote.peerId;
+  await cutSignaling(remote.peerId);
+  await masterPage.reload();
+  // The first attempt times out while its socket is still connecting.
+  await expect.poll(countAttempts, { intervals: [50] }).toBe(2);
+  release();
+
+  await expectLatestEvents(remote.page, [
+    { event: "remote.reconnect", payload: { id: remote.peerId } },
+  ]);
+  expect(await countAttempts()).toBe(2);
+  await click(remote, "increment", 2);
+  await expectRemoteCounters(masterPage, [remote], [2]);
+});
+
 test("a remote replaces a connection that does not come back", async ({
   context,
   demoMode,

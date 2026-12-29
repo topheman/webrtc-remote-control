@@ -177,9 +177,11 @@ export function makeFakePeer({
       peer.destroyed = true;
       ee.emit("close");
     }),
-    // Real peerjs reopens the socket and emits "open" later; a test does that
-    // part with `emitOpen`.
-    reconnect: vi.fn<() => void>(),
+    // Like peerjs, no longer `disconnected` at once but not `open` until the
+    // signaling server answers; a test does that part with `emitOpen`.
+    reconnect: vi.fn<() => void>(() => {
+      peer.disconnected = false;
+    }),
     connect:
       connect ||
       vi.fn<

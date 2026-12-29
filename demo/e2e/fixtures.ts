@@ -244,15 +244,18 @@ export async function readErrors(page: Page): Promise<string[]> {
 /**
  * Routes the signaling sockets of the pages `context` opens from now on, and
  * returns a function that closes them, or only the one of `peerId` when given.
- * Data channels are untouched.
+ * Data channels are untouched. A socket stays connecting until the promise
+ * `beforeOpen` returns for its peer id resolves.
  */
 export async function routeSignaling(
   context: BrowserContext,
+  beforeOpen?: (peerId: string | null) => Promise<void> | undefined,
 ): Promise<(peerId?: string) => Promise<void>> {
   const sockets: WebSocketRoute[] = [];
-  await context.routeWebSocket(/\/peerjs\?/, (socket) => {
-    socket.connectToServer();
+  await context.routeWebSocket(/\/peerjs\?/, async (socket) => {
     sockets.push(socket);
+    await beforeOpen?.(new URL(socket.url()).searchParams.get("id"));
+    socket.connectToServer();
   });
   return async (peerId) => {
     const cut = sockets.filter(

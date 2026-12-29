@@ -4,7 +4,7 @@ Paths and commands below are relative to the repo root.
 
 End-to-end tests are Playwright, in `demo/e2e`, configured by `demo/playwright.config.ts`.
 `demo/e2e/fixtures.ts` holds the `demo` fixture, which opens the master page and connects
-three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the seven
+three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the eight
 scenarios. The three that cut a connection use the `freezable` fixture: a second Chromium
 whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go silent without closing
 anything. CDP's network emulation (`offline`, `packetLoss`) was tried first and does not
@@ -16,6 +16,8 @@ Windows.
 Both suites also cut the signaling server alone, with `routeSignaling`: it routes the
 signaling WebSocket of every page opened after it through Playwright, and closing that route
 leaves the data channels open. The remote must stay usable and show no error.
+`routeSignaling` can also keep a socket connecting, which is how one scenario checks that a
+remote waits for a slow signaling server instead of sending it an offer PeerJS drops.
 
 The other half of that behaviour, a page shown again after being hidden, is covered by
 core's unit tests alone: every Playwright page reports itself visible.

@@ -331,18 +331,22 @@ export default function prepare<TReconnecting = string, TStalled = string>({
               });
             });
           };
-          if (peer.disconnected) {
-            // peerjs refuses to connect while the peer is off the signaling
-            // server, which is where a lost socket or a bfcache freeze leaves
-            // it. The attempt's deadline below covers this wait too.
+          if (peer.open) {
+            connectToMaster();
+          } else {
+            // Off the signaling server, which is where a lost socket or a
+            // bfcache freeze leaves the peer, peerjs refuses to connect. While
+            // it rejoins, it no longer says `disconnected` but silently drops
+            // the offer. The attempt's deadline below covers this wait too.
             peer.once("open", () => {
               if (isCurrent()) {
                 connectToMaster();
               }
             });
-            peer.reconnect();
-          } else {
-            connectToMaster();
+            // Not `disconnected`: an earlier attempt is already rejoining.
+            if (peer.disconnected) {
+              peer.reconnect();
+            }
           }
           if (retry) {
             retryTimer = setTimeout(() => {
