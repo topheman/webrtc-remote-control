@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.8.2
+
+### Patch Changes
+
+- [#121](https://github.com/topheman/webrtc-remote-control/pull/121) [`8f8c975`](https://github.com/topheman/webrtc-remote-control/commit/8f8c975616209ce4521c974617cb4834368cf05c) Thanks [@topheman](https://github.com/topheman)! - A remote whose network comes back during a reconnection now starts a new attempt at once, instead of waiting for the end of a delay that may have grown to 8 seconds. It listens to the window's `online` event, which also covers a page that stayed visible, such as when airplane mode is turned off from the iOS Control Center. As when the page is shown again, the delays start over from 1 second and `remote.reconnecting` is emitted again with `attempt: 1`. In both cases, an attempt still on its first delay is left to finish.
+
 ## 0.8.1
 
 ### Patch Changes
