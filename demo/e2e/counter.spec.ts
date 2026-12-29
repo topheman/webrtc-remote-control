@@ -280,7 +280,9 @@ for (const { when, leave, comeBack } of [
 
     await comeBack(remote.page);
     // Left alone, the third attempt would have been followed by a fourth.
-    expect((await readAttempts()).slice(0, 4)).toEqual([1, 2, 3, 1]);
+    await expect
+      .poll(async () => (await readAttempts()).slice(0, 4))
+      .toEqual([1, 2, 3, 1]);
 
     await masterPage.goto(masterUrl);
     await expectLatestEvents(remote.page, [
