@@ -44,7 +44,8 @@ export interface WrcRemoteEvents {
    * about whether anyone is still trying. `attempt` counts from 1 and
    * `nextDelayMs` is how long this attempt is given before it is abandoned, so
    * an application can show a quiet notice at first and escalate to "try
-   * reloading" once the delay has reached its ceiling.
+   * reloading" once the delay has reached its ceiling. Both start over when
+   * the page is shown again before the connection is back.
    */
   "remote.reconnecting": (payload: ReconnectingPayload) => void;
   "remote.reconnect": (payload: { id: string }) => void;
@@ -380,29 +381,47 @@ export default function prepare<TReconnecting = string, TStalled = string>({
             ee.emit("remote.reconnect", { id: remoteId });
           }, reconnect);
         };
-        // Closes the connection when the page is hidden, and reconnects if the
+        // Closes the connection, or the attempt in progress, without it being
+        // read as an outage: the generation is retired before `close()`
+        // triggers a "close".
+        const abandonConnection = () => {
+          generation += 1;
+          clearRetryTimer();
+          conn?.close();
+        };
+        // Closes the connection when the page goes away, and reconnects if the
         // back/forward cache restores it.
         //
         // `pagehide` rather than `beforeunload`: iOS Safari puts the page in
         // the bfcache without firing `beforeunload`, and a frozen page keeps
         // its connection open, so the master would list it indefinitely.
         //
-        // Retiring the generation first keeps the "close" that `close()`
-        // triggers from being read as an outage, which would start retrying
-        // on a page that is going away.
+        // A page shown again during a reconnection starts over at once: the
+        // delays grew while nobody was looking, up to 8 s.
         const listenToPageLifecycle = () => {
-          window.addEventListener("pagehide", () => {
-            generation += 1;
-            clearRetryTimer();
-            conn?.close();
-          });
+          let wasHidden = document.visibilityState === "hidden";
+          window.addEventListener("pagehide", abandonConnection);
           window.addEventListener("pageshow", (event) => {
             if (!event.persisted) {
               return;
             }
+            // A `visibilitychange` that follows must not start over again.
+            wasHidden = false;
             attempt = 0;
             ee.emit("remote.disconnect", { id: remoteId });
             reconnect();
+          });
+          document.addEventListener("visibilitychange", () => {
+            const isShownAgain =
+              wasHidden && document.visibilityState === "visible";
+            wasHidden = document.visibilityState === "hidden";
+            // The timer only runs during an attempt, which leaves out an open
+            // connection and a page that `pagehide` disconnected.
+            if (isShownAgain && retryTimer !== null) {
+              abandonConnection();
+              attempt = 0;
+              reconnect();
+            }
           });
         };
         // `once`, because `peer.reconnect()` makes peerjs emit "open" again,

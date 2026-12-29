@@ -12,7 +12,8 @@ export interface DemoOptions {
 /** An event as the demos push it into `<console-display>`. */
 export interface DemoEvent {
   event: string;
-  payload: { id: string };
+  /** `attempt` comes with `remote.reconnecting` alone. */
+  payload: { id: string; attempt?: number };
   /**
    * Only the `open` event carries one, which is why that event is matched
    * through `waitForPeerId` rather than compared whole.
@@ -265,6 +266,20 @@ export async function routeSignaling(
     expect(cut.length).toBeGreaterThan(0);
     await Promise.all(cut.map((socket) => socket.close()));
   };
+}
+
+/** Makes the page believe it is hidden or shown, without suspending it. */
+export async function setVisibility(
+  page: Page,
+  state: DocumentVisibilityState,
+): Promise<void> {
+  await page.evaluate((visibilityState) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: visibilityState,
+    });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  }, state);
 }
 
 /** Opens the master page of a demo mode and waits for its peer id. */

@@ -10,6 +10,7 @@ import {
   readErrors,
   readEvents,
   routeSignaling,
+  setVisibility,
   test,
   waitForPeerId,
 } from "./fixtures";
@@ -242,6 +243,40 @@ test("a remote reconnects as soon as a slow signaling server answers", async ({
     { event: "remote.reconnect", payload: { id: remote.peerId } },
   ]);
   expect(await countAttempts()).toBe(2);
+  await click(remote, "increment", 2);
+  await expectRemoteCounters(masterPage, [remote], [2]);
+});
+
+test("a remote shown again during a reconnection starts over at once", async ({
+  context,
+  demoMode,
+}) => {
+  const { masterPage, masterPeerId } = await openMaster(context, demoMode);
+  const masterUrl = masterPage.url();
+  const remote = await openRemote(context, masterPage);
+  /** The attempt numbers, oldest first. */
+  const readAttempts = async () =>
+    (await readEvents(remote.page))
+      .filter(({ event }) => event === "remote.reconnecting")
+      .map(({ payload }) => payload.attempt)
+      .reverse();
+
+  await setVisibility(remote.page, "hidden");
+  await masterPage.goto("about:blank");
+  await expect.poll(readAttempts, { intervals: [50] }).toEqual([1, 2, 3]);
+
+  await setVisibility(remote.page, "visible");
+  // Left alone, the third attempt would have been followed by a fourth.
+  expect((await readAttempts()).slice(0, 4)).toEqual([1, 2, 3, 1]);
+
+  await masterPage.goto(masterUrl);
+  await expectLatestEvents(remote.page, [
+    { event: "remote.reconnect", payload: { id: remote.peerId } },
+  ]);
+  await expectStoredPeerId(
+    { page: masterPage, peerId: masterPeerId },
+    demoMode,
+  );
   await click(remote, "increment", 2);
   await expectRemoteCounters(masterPage, [remote], [2]);
 });
