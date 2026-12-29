@@ -12,7 +12,7 @@ import { useLogger, useSessionStorage } from "../../shared/js/react-common";
 
 export default function Remote() {
   const { logs, logger } = useLogger();
-  const [peerId, setPeerId] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
   const [name, setName] = useSessionStorage<string>("remote-name", "");
   const [errors, setErrors] = useState<string[] | null>(null);
 
@@ -32,6 +32,7 @@ export default function Remote() {
     payload,
   ) => {
     logger.log({ event: "remote.disconnect", payload });
+    setConnected(false);
   };
   const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
     payload,
@@ -41,10 +42,7 @@ export default function Remote() {
   };
   const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
     logger.log({ event: "remote.reconnect", payload });
-    // `onPeerError` nulled `peerId` and put an error on screen, which disables
-    // every control. Reconnecting has to undo both, or a remote that came back
-    // is indistinguishable from one that never did.
-    setPeerId(payload.id);
+    setConnected(true);
     setErrors(null);
     // `ready` narrows where it is read, and this callback is not that place:
     // it closes over the destructured value, so it has to branch for itself.
@@ -53,15 +51,13 @@ export default function Remote() {
     }
   };
   const onPeerError = (error: Error) => {
-    setPeerId(null);
     logger.error({ event: "error", error });
-    // The errors core's own retry loop provokes are not worth showing: mid
-    // recovery `humanizeError` would advise reloading, which is the one thing
-    // the user should not do. Core knows whether it is retrying, so it answers
-    // rather than every page tracking it.
+    // Only logged: core is already retrying, or only the signaling server is
+    // lost and the connection to the master still works.
     if (isIgnorableError(error)) {
       return;
     }
+    setConnected(false);
     setErrors([humanizeError(error)]);
   };
   const onData: WrcRemoteEvents["data"] = (_, data) => {
@@ -85,7 +81,8 @@ export default function Remote() {
 
   useEffect(() => {
     if (ready) {
-      setPeerId(peer.id);
+      setConnected(true);
+      setErrors(null);
       logger.log({
         event: "open",
         comment: "Remote connected",
@@ -140,13 +137,13 @@ export default function Remote() {
       <RemoteCountControl
         onIncrement={onIncrement}
         onDecrement={onDecrement}
-        disabled={!peerId}
+        disabled={!connected}
       />
       <RemoteNameControl
         onChangeName={onChangeName}
         name={name}
         onConfirmName={onConfirmName}
-        disabled={!peerId}
+        disabled={!connected}
       />
       <p>
         Check the counter updating in real-time on the original page, thanks to

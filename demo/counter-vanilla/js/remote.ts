@@ -50,7 +50,6 @@ async function init() {
   );
   peer.on("open", (peerId) => {
     showLoader(false);
-    setConnected(true);
     logger.log({
       event: "open",
       comment: "Remote connected",
@@ -59,25 +58,25 @@ async function init() {
   });
   peer.on("error", (error) => {
     showLoader(false);
-    setConnected(false);
     logger.error({ event: "error", error });
-    // The errors core's own retry loop provokes are not worth showing: mid
-    // recovery `humanizeError` would advise reloading, which is the one thing
-    // the user should not do. Core knows whether it is retrying, so it answers
-    // rather than every page tracking it.
+    // Only logged: core is already retrying, or only the signaling server is
+    // lost and the connection to the master still works.
     if (isIgnorableError(error)) {
       return;
     }
+    setConnected(false);
     setErrors([humanizeError(error)]);
   });
+  // Only the signaling server is lost here, not the connection to the master.
   peer.on("disconnected", (id) => {
     showLoader(false);
-    setConnected(false);
     logger.error({ event: "disconnected", id });
   });
 
   // bind webrtc-remote-control to `peer`
   const wrcRemote = await bindConnection(peer, masterPeerId);
+  setConnected(true);
+  setErrors([]);
   wrcRemote.on("remote.interrupted", (payload) => {
     logger.log({ event: "remote.interrupted", payload });
   });
@@ -86,6 +85,7 @@ async function init() {
   });
   wrcRemote.on("remote.disconnect", (payload) => {
     logger.log({ event: "remote.disconnect", payload });
+    setConnected(false);
   });
   wrcRemote.on("remote.reconnecting", (payload) => {
     logger.log({ event: "remote.reconnecting", payload });
@@ -93,10 +93,6 @@ async function init() {
   });
   wrcRemote.on("remote.reconnect", (payload) => {
     logger.log({ event: "remote.reconnect", payload });
-    // The `peer-unavailable` that a reconnection attempt loses its race to left
-    // the controls disabled and the error on screen. Now that the retry loop
-    // gets far enough to come back, that state has to be cleared - otherwise a
-    // reconnected remote looks exactly like a dead one.
     setConnected(true);
     setErrors([]);
     if (initialName) {

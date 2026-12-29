@@ -6,8 +6,10 @@ import {
   expectListedRemotes,
   readContextLosses,
   readErrors,
+  readEvents,
   test,
 } from "./accelerometer.fixtures";
+import { routeSignaling } from "./fixtures";
 
 const FIRST = { alpha: 11.11, beta: 22.22, gamma: 33.33 };
 const SECOND = { alpha: 44.44, beta: 55.55, gamma: 66.66 };
@@ -73,6 +75,30 @@ test("keeps both remotes usable after the master reloads", async ({ demo }) => {
     { peerId: first.peerId, ...SECOND },
     { peerId: second.peerId, ...FIRST },
   ]);
+});
+
+test("a remote that only lost the signaling server keeps streaming", async ({
+  context,
+}) => {
+  const cutSignaling = await routeSignaling(context);
+  const { masterPage, remotes } = await connectAccelerometerDemo(context, 1);
+  const [remote] = remotes;
+  if (!remote) {
+    throw new Error("the fixture did not connect a remote");
+  }
+
+  await cutSignaling(remote.peerId);
+  await expect
+    .poll(async () =>
+      (await readEvents(remote.page)).some(
+        ({ errorType }) => errorType === "network",
+      ),
+    )
+    .toBe(true);
+
+  await remote.setOrientation(FIRST);
+  await expectListedRemotes(masterPage, [{ peerId: remote.peerId, ...FIRST }]);
+  expect(await readErrors(remote.page)).toBeNull();
 });
 
 /**

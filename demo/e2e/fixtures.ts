@@ -1,6 +1,6 @@
 import { expect, test as base } from "@playwright/test";
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, WebSocketRoute } from "@playwright/test";
 
 export type DemoMode = "vanilla" | "react" | "vue";
 
@@ -231,6 +231,37 @@ export async function openRemote(
     { event: "remote.connect", payload: { id: peerId } },
   ]);
   return { page, peerId };
+}
+
+/** What the page currently shows in its error box, if anything. */
+export async function readErrors(page: Page): Promise<string[]> {
+  const serialized = await page.evaluate(() =>
+    JSON.stringify(document.querySelector("errors-display")?.data ?? []),
+  );
+  return JSON.parse(serialized) as string[];
+}
+
+/**
+ * Routes the signaling sockets of the pages `context` opens from now on, and
+ * returns a function that closes them, or only the one of `peerId` when given.
+ * Data channels are untouched.
+ */
+export async function routeSignaling(
+  context: BrowserContext,
+): Promise<(peerId?: string) => Promise<void>> {
+  const sockets: WebSocketRoute[] = [];
+  await context.routeWebSocket(/\/peerjs\?/, (socket) => {
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  return async (peerId) => {
+    const cut = sockets.filter(
+      (socket) =>
+        !peerId || new URL(socket.url()).searchParams.get("id") === peerId,
+    );
+    expect(cut.length).toBeGreaterThan(0);
+    await Promise.all(cut.map((socket) => socket.close()));
+  };
 }
 
 /** Opens the master page of a demo mode and waits for its peer id. */

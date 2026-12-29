@@ -4,13 +4,13 @@
     <RemoteCountControl
       :onIncrement="onIncrement"
       :onDecrement="onDecrement"
-      :disabled="!peerId"
+      :disabled="!connected"
     />
     <RemoteNameControl
       :onChangeName="onChangeName"
       :name="name"
       :onConfirmName="onConfirmName"
-      :disabled="!peerId"
+      :disabled="!connected"
     />
     <p>
       Check the counter updating in real-time on the original page, thanks to
@@ -37,7 +37,7 @@ import DirectLinkToSource from "./DirectLinkToSource.vue";
 import { useLogger } from "./common";
 
 const { logs, logger } = useLogger();
-const peerId = ref<string | null>(null);
+const connected = ref(false);
 const name = useSessionStorage("remote-name", "");
 const errors = ref<string[] | null>(null);
 const reversedLogs = computed(() => [...logs.value].reverse());
@@ -55,6 +55,7 @@ const onRemoteResumed: WrcRemoteEvents["remote.resumed"] = (payload) => {
 };
 const onRemoteDisconnect: WrcRemoteEvents["remote.disconnect"] = (payload) => {
   logger.log({ event: "remote.disconnect", payload });
+  connected.value = false;
 };
 const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
   payload,
@@ -64,10 +65,7 @@ const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
 };
 const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
   logger.log({ event: "remote.reconnect", payload });
-  // `onPeerError` nulled `peerId` and put an error on screen, which disables
-  // every control. Reconnecting has to undo both, or a remote that came back
-  // is indistinguishable from one that never did.
-  peerId.value = payload.id;
+  connected.value = true;
   errors.value = null;
   // This callback outlives the branch that registered it, so it reads `state`
   // again rather than closing over an api that was narrowed back then.
@@ -77,15 +75,13 @@ const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
   }
 };
 const onPeerError = (error: Error) => {
-  peerId.value = null;
   logger.error({ event: "error", error });
-  // The errors core's own retry loop provokes are not worth showing: mid
-  // recovery `humanizeError` would advise reloading, which is the one thing
-  // the user should not do. Core knows whether it is retrying, so it answers
-  // rather than every page tracking it.
+  // Only logged: core is already retrying, or only the signaling server is
+  // lost and the connection to the master still works.
   if (isIgnorableError(error)) {
     return;
   }
+  connected.value = false;
   errors.value = [humanizeError(error)];
 };
 const onData: WrcRemoteEvents["data"] = (_, data) => {
@@ -113,7 +109,8 @@ watch(state, (current, _, onCleanup) => {
     return;
   }
   const { api, peer } = current;
-  peerId.value = peer.id;
+  connected.value = true;
+  errors.value = null;
   logger.log({
     event: "open",
     comment: "Remote connected",

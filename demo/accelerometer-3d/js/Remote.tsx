@@ -54,6 +54,7 @@ export default function Remote() {
     payload,
   ) => {
     console.log({ event: "remote.disconnect", payload });
+    setPeerId(null);
   };
   const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
     payload,
@@ -63,9 +64,6 @@ export default function Remote() {
   };
   const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
     console.log({ event: "remote.reconnect", payload });
-    // `onPeerError` nulled `peerId` and put an error on screen. Reconnecting
-    // has to undo both, or a remote that came back is indistinguishable from
-    // one that never did.
     setPeerId(payload.id);
     setErrors(null);
     // see the note in `counter-react` - a callback closes over the destructured
@@ -75,15 +73,13 @@ export default function Remote() {
     }
   };
   const onPeerError = (error: Error) => {
-    setPeerId(null);
     console.error({ event: "error", error });
-    // The errors core's own retry loop provokes are not worth showing: mid
-    // recovery `humanizeError` would advise reloading, which is the one thing
-    // the user should not do. Core knows whether it is retrying, so it answers
-    // rather than every page tracking it.
+    // Only logged: core is already retrying, or only the signaling server is
+    // lost and the connection to the master still works.
     if (isIgnorableError(error)) {
       return;
     }
+    setPeerId(null);
     setErrors([humanizeError(error)]);
   };
   const onData: WrcRemoteEvents["data"] = (_, data) => {
@@ -108,6 +104,7 @@ export default function Remote() {
   useEffect(() => {
     if (ready) {
       setPeerId(peer.id);
+      setErrors(null);
       console.log({
         event: "open",
         comment: "Remote connected",
