@@ -40,7 +40,8 @@ describe("index", () => {
       "getPeerId",
       "humanizeError",
       // The master has no counterpart for either of these: reconnecting is
-      // something a remote does to its master, not the other way round.
+      // something a remote does to its master, not the other way round, and a
+      // master without the signaling server can no longer be joined.
       "isIgnorableError",
       "reconnectNotice",
     ]);

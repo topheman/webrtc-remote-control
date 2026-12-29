@@ -614,9 +614,8 @@ describe("remote", () => {
   });
 
   /**
-   * The predicate that lets a consumer skip the errors this library's own retry
-   * loop provokes, without the library ever touching their `peer.on("error")`
-   * subscription.
+   * The predicate that lets a consumer skip the errors not worth showing,
+   * without the library ever touching their `peer.on("error")` subscription.
    */
   describe("isIgnorableError", () => {
     it("should ignore nothing before the retry loop has ever run", () => {
@@ -691,16 +690,106 @@ describe("remote", () => {
     });
 
     it("should never ignore another error type", async () => {
-      // No other error type is this library's doing, so a reconnection in
-      // flight is no reason to keep one from the user.
       const { peer, prepared } = await connect();
+      const others = [{ type: "server-error" }, { type: "socket-error" }, {}];
+
+      expect(others.map(prepared.isIgnorableError)).toEqual([
+        false,
+        false,
+        false,
+      ]);
 
       peer.lastConnection().emitClose();
       await Promise.resolve();
 
-      expect(prepared.isIgnorableError({ type: "network" })).toBe(false);
-      expect(prepared.isIgnorableError({})).toBe(false);
+      expect(others.map(prepared.isIgnorableError)).toEqual([
+        false,
+        false,
+        false,
+      ]);
     });
+
+    describe.each(["network", "socket-closed"])(
+      "when `%s` says the signaling server is lost",
+      (type) => {
+        it("should not ignore it until the first connection opens", async () => {
+          const { peer, promise, prepared } = makeWrcRemote();
+          expect(prepared.isIgnorableError({ type })).toBe(false);
+
+          peer.emitOpen();
+          expect(prepared.isIgnorableError({ type })).toBe(false);
+
+          peer.lastConnection().emitOpen();
+          await promise;
+          expect(prepared.isIgnorableError({ type })).toBe(true);
+        });
+
+        it("should ignore it from inside the peer's error handler, the connection still usable", async () => {
+          const { peer, wrc, prepared } = await connect();
+          const answers: boolean[] = [];
+          peer.on("error", (error) => {
+            answers.push(prepared.isIgnorableError(error));
+          });
+
+          // In peerjs's order: the error, then off the signaling server.
+          peer.emitError({ type });
+          peer.emitDisconnected();
+
+          expect(answers).toEqual([true]);
+          wrc.send({ type: "MOVE" });
+          expect(peer.lastConnection().send).toHaveBeenCalledWith({
+            type: "MOVE",
+          });
+        });
+
+        it("should ignore it while the connection is interrupted", async () => {
+          const { peer, prepared } = await connect();
+
+          peer.lastConnection().emitIceState("disconnected");
+
+          expect(prepared.isIgnorableError({ type })).toBe(true);
+        });
+
+        it("should not ignore it from the close until the connection is back", async () => {
+          const { peer, wrc, prepared } = await connect();
+          const answers: Record<string, boolean> = {};
+          (
+            [
+              "remote.disconnect",
+              "remote.reconnecting",
+              "remote.reconnect",
+            ] as const
+          ).forEach((name) => {
+            wrc.on(name, () => {
+              answers[name] = prepared.isIgnorableError({ type });
+            });
+          });
+
+          peer.lastConnection().emitClose();
+          expect(prepared.isIgnorableError({ type })).toBe(false);
+          await Promise.resolve();
+          peer.lastConnection().emitOpen();
+
+          expect(answers).toEqual({
+            "remote.disconnect": false,
+            "remote.reconnecting": false,
+            "remote.reconnect": true,
+          });
+        });
+
+        it("should not ignore it once the page is hidden or the peer destroyed", async () => {
+          const first = await connect();
+          window.dispatchEvent(
+            new window.PageTransitionEvent("pagehide", { persisted: true }),
+          );
+          expect(first.prepared.isIgnorableError({ type })).toBe(false);
+
+          const second = await connect();
+          second.peer.destroy();
+          expect(second.prepared.isIgnorableError({ type })).toBe(false);
+        });
+      },
+    );
   });
 
   describe("page lifecycle", () => {

@@ -19,7 +19,7 @@ import type {
 /**
  * The type of the predicate `prepare` hands out. Declared here rather than in
  * `common.ts` because it is the remote side's alone: a master does not
- * reconnect, so nothing on that side can produce the errors this describes.
+ * reconnect, and one that lost the signaling server can no longer be joined.
  */
 export type IsIgnorableErrorType = (error: HumanizableError) => boolean;
 
@@ -181,6 +181,8 @@ export default function prepare<TReconnecting = string, TStalled = string>({
    * also the right answer, retries of a stalled first connection included.
    */
   let reconnecting = false;
+  /** The open connection to the master, or `null`. Here for the same reason. */
+  let openConn: DataConnection | null = null;
   return {
     humanizeError,
     getPeerId,
@@ -191,8 +193,9 @@ export default function prepare<TReconnecting = string, TStalled = string>({
      */
     reconnectNotice,
     /**
-     * Whether an error the consumer just received from their `Peer` is one this
-     * library provoked, and so safe not to show anyone.
+     * Whether an error the consumer just received from their `Peer` is safe not
+     * to show anyone: either this library provoked it by retrying, or only the
+     * signaling server is lost while the connection to the master is open.
      *
      * Every retry that loses its race to the master re-registering makes peerjs
      * emit `peer-unavailable`. `humanizeError` turns those into advice to
@@ -203,17 +206,29 @@ export default function prepare<TReconnecting = string, TStalled = string>({
      * while it still holds the id from before the outage; peerjs only
      * disconnects, and the next attempt tries again.
      *
+     * `network` and `socket-closed` say the signaling server is lost. It only
+     * serves to connect, so they change nothing while the connection to the
+     * master is open, an interruption included; if it closes later, the
+     * reconnection rejoins the server first. Without an open connection, they
+     * mean the master cannot be reached.
+     *
      * Nothing is intercepted; the consumer still gets every event and still
-     * writes the `return`. It is `true` for those two types alone, and it
+     * writes the `return`. It is `true` for those four types alone, and it
      * cannot tell which peer an error is about, since peerjs carries that id
      * only in the message text - so a page whose `Peer` also connects to ids
      * this library does not manage should not call it.
      */
     isIgnorableError(error: HumanizableError): boolean {
-      return (
-        reconnecting &&
-        (error.type === "peer-unavailable" || error.type === "unavailable-id")
-      );
+      switch (error.type) {
+        case "peer-unavailable":
+        case "unavailable-id":
+          return reconnecting;
+        case "network":
+        case "socket-closed":
+          return openConn !== null;
+        default:
+          return false;
+      }
     },
     bindConnection(peer: Peer, masterPeerId: string): Promise<WrcRemote> {
       return new Promise((res) => {
@@ -272,6 +287,7 @@ export default function prepare<TReconnecting = string, TStalled = string>({
                 return;
               }
               opened = true;
+              openConn = newConn;
               stopWatching = closeWhenDead(newConn);
               // Connected: the outage is over, so the loop stops and the next
               // one starts from the first delay again.
@@ -291,6 +307,9 @@ export default function prepare<TReconnecting = string, TStalled = string>({
             );
             newConn.on("close", () => {
               opened = false;
+              if (openConn === newConn) {
+                openConn = null;
+              }
               stopWatching?.();
               if (!isCurrent()) {
                 return;

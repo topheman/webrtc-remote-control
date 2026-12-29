@@ -414,7 +414,7 @@ them. Do not track that yourself with a flag - `isIgnorableError` is handed out
 by `useMaster` and returns `true` for them while the provider retries. Nothing
 is intercepted - every error still reaches your handler, so log there freely;
 the predicate only decides what is worth putting on screen. `useRemote` hands
-out the same predicate, which covers one more case on that side - see
+out the same predicate, which covers more cases on that side - see
 [Telling the user about a reconnection](#telling-the-user-about-a-reconnection).
 
 ### 4. Remote Component Implementation
@@ -522,6 +522,7 @@ const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = () => {
   errors.value = null;
 };
 const onPeerError = (error: Error) => {
+  // leave the buttons alone here: the connection to the master may be fine
   if (isIgnorableError(error)) {
     return;
   }
@@ -529,7 +530,7 @@ const onPeerError = (error: Error) => {
 };
 ```
 
-Three things are easy to get wrong here.
+Four things are easy to get wrong here.
 
 `remote.reconnect` has to undo everything the disconnection did - clear the
 errors, restore the peer id, re-send whatever state the master needs. A remote
@@ -545,7 +546,7 @@ back, the remote replaces it without any code of yours:
 comes - so clear the notice on `remote.reconnect` too. Messages sent during an
 interruption may be lost.
 
-And while the retry loop runs, peerjs emits `peer-unavailable` errors for the
+While the retry loop runs, peerjs emits `peer-unavailable` errors for the
 attempts that lose their race to the master re-registering. Passing those to
 `humanizeError` talks over the notice with advice to reload - the one thing the
 user does not need to do. Do not track that yourself with a flag: the
@@ -555,6 +556,15 @@ log there freely; the predicate only decides what is worth putting on screen. It
 says `true` for `peer-unavailable` while a reconnection is in flight, and for
 `unavailable-id` while the provider retries a reloaded page's stored id, as on
 the master - see [Showing errors](#showing-errors).
+
+And a remote can lose the signaling server alone, for example when iOS suspends
+the page: its `Peer` emits a `network` error while messages still reach the
+master. No `remote.reconnect` follows, so an error shown there would stay.
+`isIgnorableError` says `true` for it while the connection to the master is open,
+and `false` otherwise, where the error is worth showing. Do not disable the
+buttons on a peer error or on peerjs's `disconnected` event either: disable them
+on `remote.disconnect` and enable them again on `remote.reconnect`. To report the
+loss anyway, read `error.type` before calling the predicate.
 
 Both messages are overridable, on `provideRemote`, and either may be a value or
 a function of the payload - `{ id, attempt, nextDelayMs }`:
@@ -585,8 +595,8 @@ You should:
 - Unsubscribe in `onCleanup`, with named handlers so `api.off` gets the same
   reference
 - Implement proper error handling, using the `humanizeError` function, on both
-  sides - after filtering out what `isIgnorableError` says the library is
-  already handling
+  sides - after filtering out what `isIgnorableError` says is not worth
+  showing
 - Decide on the master how long a remote that stopped answering keeps its place -
   see [When a remote stops answering](#when-a-remote-stops-answering)
 - Make sure your application correctly behaves in reconnection scenarios - see

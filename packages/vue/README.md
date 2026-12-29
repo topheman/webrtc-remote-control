@@ -133,8 +133,8 @@ for what the notice decides.
 
 Errors come from your own `Peer`, and both `useMaster` and `useRemote` hand out
 two helpers for them: `humanizeError` turns one into a message, and
-`isIgnorableError` tells the errors this library provokes while it retries from
-the ones worth showing. Your subscription to your peer is untouched - the
+`isIgnorableError` tells the errors you can leave off the screen from the ones
+worth showing. Your subscription to your peer is untouched - the
 predicate answers a question, and you still write the `return`:
 
 ```js
@@ -172,7 +172,13 @@ for those errors while they are being retried.
 
 On a remote, the predicate also covers the `peer-unavailable` errors the
 reconnection loop provokes, which `humanizeError` would otherwise turn into
-advice to reload, talking over the notice. See
+advice to reload, talking over the notice, and the `network` error of a remote
+that lost the signaling server while its connection to the master is still open,
+as happens when iOS suspends the page. Messages still go through then, so follow
+`remote.disconnect` and `remote.reconnect` to disable your controls, not the
+errors. To report that loss anyway, read `error.type` before calling the
+predicate. On a master it is `false` for that error, since no new remote can
+join. See
 [the core README](https://github.com/topheman/webrtc-remote-control/tree/master/packages/core#skipping-the-errors-the-retry-loop-provokes)
 for what the predicate does and does not claim.
 
