@@ -104,6 +104,7 @@ export default function Remote() {
   useEffect(() => {
     if (ready) {
       setPeerId(peer.id);
+      setErrors(null);
       console.log({
         event: "open",
         comment: "Remote connected",

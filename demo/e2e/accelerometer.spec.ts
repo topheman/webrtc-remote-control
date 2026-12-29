@@ -87,10 +87,12 @@ test("a remote that only lost the signaling server keeps streaming", async ({
     throw new Error("the fixture did not connect a remote");
   }
 
-  await cutSignaling();
+  await cutSignaling(remote.peerId);
   await expect
     .poll(async () =>
-      (await readEvents(remote.page)).some(({ event }) => event === "error"),
+      (await readEvents(remote.page)).some(
+        ({ errorType }) => errorType === "network",
+      ),
     )
     .toBe(true);
 

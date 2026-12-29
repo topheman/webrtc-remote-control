@@ -12,7 +12,7 @@ import { useLogger, useSessionStorage } from "../../shared/js/react-common";
 
 export default function Remote() {
   const { logs, logger } = useLogger();
-  const [peerId, setPeerId] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
   const [name, setName] = useSessionStorage<string>("remote-name", "");
   const [errors, setErrors] = useState<string[] | null>(null);
 
@@ -32,7 +32,7 @@ export default function Remote() {
     payload,
   ) => {
     logger.log({ event: "remote.disconnect", payload });
-    setPeerId(null);
+    setConnected(false);
   };
   const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
     payload,
@@ -42,7 +42,7 @@ export default function Remote() {
   };
   const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
     logger.log({ event: "remote.reconnect", payload });
-    setPeerId(payload.id);
+    setConnected(true);
     setErrors(null);
     // `ready` narrows where it is read, and this callback is not that place:
     // it closes over the destructured value, so it has to branch for itself.
@@ -57,7 +57,7 @@ export default function Remote() {
     if (isIgnorableError(error)) {
       return;
     }
-    setPeerId(null);
+    setConnected(false);
     setErrors([humanizeError(error)]);
   };
   const onData: WrcRemoteEvents["data"] = (_, data) => {
@@ -81,7 +81,8 @@ export default function Remote() {
 
   useEffect(() => {
     if (ready) {
-      setPeerId(peer.id);
+      setConnected(true);
+      setErrors(null);
       logger.log({
         event: "open",
         comment: "Remote connected",
@@ -136,13 +137,13 @@ export default function Remote() {
       <RemoteCountControl
         onIncrement={onIncrement}
         onDecrement={onDecrement}
-        disabled={!peerId}
+        disabled={!connected}
       />
       <RemoteNameControl
         onChangeName={onChangeName}
         name={name}
         onConfirmName={onConfirmName}
-        disabled={!peerId}
+        disabled={!connected}
       />
       <p>
         Check the counter updating in real-time on the original page, thanks to

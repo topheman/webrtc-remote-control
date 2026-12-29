@@ -38,6 +38,8 @@ export interface ConnectedAccelerometerDemo {
 export interface DemoEvent {
   event: string;
   payload?: { id: string };
+  /** The `type` peerjs gives an error. */
+  errorType?: string;
 }
 
 declare global {
@@ -67,10 +69,15 @@ async function recordEvents(page: Page): Promise<void> {
     window.__wrcEvents = events;
     const record = (entry: unknown) => {
       if (entry && typeof entry === "object" && "event" in entry) {
-        // The demo logs an `Error` on failure, which does not survive
-        // `JSON.stringify`. Only the event name matters there.
-        const { event, payload } = entry as DemoEvent;
-        events.push(payload ? { event, payload } : { event });
+        // An `Error` does not survive `JSON.stringify`, so only its type is kept.
+        const { event, payload, error } = entry as DemoEvent & {
+          error?: { type?: string };
+        };
+        events.push({
+          event,
+          ...(payload && { payload }),
+          ...(error?.type && { errorType: error.type }),
+        });
       }
     };
     for (const level of ["log", "error"] as const) {
