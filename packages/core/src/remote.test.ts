@@ -788,6 +788,35 @@ describe("remote", () => {
           second.peer.destroy();
           expect(second.prepared.isIgnorableError({ type })).toBe(false);
         });
+
+        it("should not ignore it because an abandoned attempt opens late", async () => {
+          vi.useFakeTimers();
+          const { peer, prepared } = await connect();
+          peer.lastConnection().emitClose();
+          await Promise.resolve();
+          const abandoned = peer.lastConnection();
+          vi.advanceTimersByTime(1000);
+          expect(peer.lastConnection()).not.toBe(abandoned);
+
+          abandoned.emitOpen();
+
+          expect(prepared.isIgnorableError({ type })).toBe(false);
+        });
+
+        it("should still ignore it when an abandoned attempt closes late", async () => {
+          vi.useFakeTimers();
+          const { peer, prepared } = await connect();
+          peer.lastConnection().emitClose();
+          await Promise.resolve();
+          const abandoned = peer.lastConnection();
+          vi.advanceTimersByTime(1000);
+          expect(peer.lastConnection()).not.toBe(abandoned);
+          peer.lastConnection().emitOpen();
+
+          abandoned.emitClose();
+
+          expect(prepared.isIgnorableError({ type })).toBe(true);
+        });
       },
     );
   });

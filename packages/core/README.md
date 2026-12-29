@@ -291,13 +291,15 @@ screen, in two cases:
 - a reconnection is in flight and the error is `peer-unavailable` or
   `unavailable-id` - the second when the signaling server still holds the
   remote's id from before the outage;
-- the connection to the master is open and the error is `network` or
-  `socket-closed` - see
+- the connection to the master is open and the error is `network`, or
+  `socket-closed`, which peerjs declares but 1.5.5 never emits - see
   [When a remote only loses the signaling server](#when-a-remote-only-loses-the-signaling-server).
 
 What it cannot do is tell which peer an error is about, since
 peerjs carries that id only inside the message text, so a page whose `Peer` also
-connects to ids this library does not manage should not call it.
+connects to ids this library does not manage should not call it. Call
+`prepare` once per `Peer` too: the predicate answers for all the connections
+bound through it together.
 
 Like `reconnectNotice`, it is handed out by the remote side alone.
 

@@ -470,8 +470,19 @@ repeatedly - and emits `remote.reconnecting` before each attempt, then
 errors and `reconnectNotice` for these - the wording is yours, the "is it still
 worth waiting" threshold is core's.
 
-```ts
+```vue
+<template>
+  <p v-for="error in errors" :key="error">{{ error }}</p>
+  <button :disabled="!connected" @click="increment">+</button>
+</template>
+
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import { useRemote } from "@webrtc-remote-control/vue";
+import type { WrcRemoteEvents } from "@webrtc-remote-control/core/remote";
+
 const { state, humanizeError, isIgnorableError, reconnectNotice } = useRemote();
+const connected = ref(false);
 const errors = ref<string[] | null>(null);
 
 // errors come from `peer`, not from `api`, so they get their own watcher -
@@ -495,11 +506,15 @@ watch(state, (current, _, onCleanup) => {
     return;
   }
   const { api } = current;
+  connected.value = true;
+  errors.value = null;
+  api.on("remote.disconnect", onRemoteDisconnect);
   api.on("remote.interrupted", onRemoteInterrupted);
   api.on("remote.resumed", onRemoteResumed);
   api.on("remote.reconnecting", onRemoteReconnecting);
   api.on("remote.reconnect", onRemoteReconnect);
   onCleanup(() => {
+    api.off("remote.disconnect", onRemoteDisconnect);
     api.off("remote.interrupted", onRemoteInterrupted);
     api.off("remote.resumed", onRemoteResumed);
     api.off("remote.reconnecting", onRemoteReconnecting);
@@ -507,6 +522,9 @@ watch(state, (current, _, onCleanup) => {
   });
 });
 
+const onRemoteDisconnect: WrcRemoteEvents["remote.disconnect"] = () => {
+  connected.value = false;
+};
 const onRemoteInterrupted: WrcRemoteEvents["remote.interrupted"] = () => {
   errors.value = ["The other screen is not answering..."];
 };
@@ -519,6 +537,7 @@ const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
   errors.value = [reconnectNotice(payload)];
 };
 const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = () => {
+  connected.value = true;
   errors.value = null;
 };
 const onPeerError = (error: Error) => {
@@ -528,6 +547,14 @@ const onPeerError = (error: Error) => {
   }
   errors.value = [humanizeError(error)];
 };
+
+const increment = () => {
+  const current = state.value;
+  if (current.ready) {
+    current.api.send({ type: "COUNTER_INCREMENT" });
+  }
+};
+</script>
 ```
 
 Four things are easy to get wrong here.
@@ -563,8 +590,9 @@ master. No `remote.reconnect` follows, so an error shown there would stay.
 `isIgnorableError` says `true` for it while the connection to the master is open,
 and `false` otherwise, where the error is worth showing. Do not disable the
 buttons on a peer error or on peerjs's `disconnected` event either: disable them
-on `remote.disconnect` and enable them again on `remote.reconnect`. To report the
-loss anyway, read `error.type` before calling the predicate.
+on `remote.disconnect` and enable them again on `remote.reconnect`, as `connected`
+does above. To report the loss anyway, read `error.type` before calling the
+predicate.
 
 Both messages are overridable, on `provideRemote`, and either may be a value or
 a function of the payload - `{ id, attempt, nextDelayMs }`:

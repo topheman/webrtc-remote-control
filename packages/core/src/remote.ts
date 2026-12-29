@@ -216,7 +216,8 @@ export default function prepare<TReconnecting = string, TStalled = string>({
      * writes the `return`. It is `true` for those four types alone, and it
      * cannot tell which peer an error is about, since peerjs carries that id
      * only in the message text - so a page whose `Peer` also connects to ids
-     * this library does not manage should not call it.
+     * this library does not manage should not call it. Both flags are shared by
+     * every `bindConnection` of one `prepare`, so call `prepare` once per peer.
      */
     isIgnorableError(error: HumanizableError): boolean {
       switch (error.type) {

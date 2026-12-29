@@ -415,10 +415,16 @@ worth waiting" threshold is core's.
 function Remote() {
   const { ready, api, peer, humanizeError, isIgnorableError, reconnectNotice } =
     useRemote();
+  const [connected, setConnected] = useState(false);
   const [errors, setErrors] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (ready) {
+      setConnected(true);
+      setErrors(null);
+      api.on("remote.disconnect", () => {
+        setConnected(false);
+      });
       api.on("remote.interrupted", () => {
         setErrors(["The other screen is not answering..."]);
       });
@@ -429,6 +435,7 @@ function Remote() {
         setErrors([reconnectNotice(payload)]);
       });
       api.on("remote.reconnect", () => {
+        setConnected(true);
         setErrors(null);
       });
     }
@@ -448,6 +455,23 @@ function Remote() {
       peer?.off("error", onPeerError);
     };
   }, [peer]);
+
+  const increment = () => {
+    if (ready) {
+      api.send({ type: "COUNTER_INCREMENT" });
+    }
+  };
+
+  return (
+    <div>
+      {errors?.map((error) => (
+        <p key={error}>{error}</p>
+      ))}
+      <button onClick={increment} disabled={!connected}>
+        +
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -483,8 +507,9 @@ master. No `remote.reconnect` follows, so an error shown there would stay.
 `isIgnorableError` says `true` for it while the connection to the master is open,
 and `false` otherwise, where the error is worth showing. Do not disable the
 buttons on a peer error or on peerjs's `disconnected` event either: disable them
-on `remote.disconnect` and enable them again on `remote.reconnect`. To report the
-loss anyway, read `error.type` before calling the predicate.
+on `remote.disconnect` and enable them again on `remote.reconnect`, as `connected`
+does above. To report the loss anyway, read `error.type` before calling the
+predicate.
 
 Both messages are overridable, on the provider, and either may be a value or a
 function of the payload - `{ id, attempt, nextDelayMs }`:
