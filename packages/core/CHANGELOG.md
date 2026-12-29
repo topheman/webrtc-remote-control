@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.8.0
+
+### Minor Changes
+
+- [#114](https://github.com/topheman/webrtc-remote-control/pull/114) [`1e6f6e6`](https://github.com/topheman/webrtc-remote-control/commit/1e6f6e6046765900a217c7e892c6347ec3f84e9c) Thanks [@topheman](https://github.com/topheman)! - On a remote, `isIgnorableError` is now also `true` for `network` errors received while the connection to the master is open. The remote only lost the signaling server, as happens when iOS suspends the page, and messages still reach the master. **An application that already filters its errors with `isIgnorableError` stops showing these while the remote is connected**; to keep reporting them, read `error.type` before calling it. It stays `false` for them before the first connection and during a reconnection, and on a master, which no new remote can join without the signaling server.
+
 ## 0.7.1
 
 ### Patch Changes
