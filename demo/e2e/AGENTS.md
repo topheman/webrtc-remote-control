@@ -4,7 +4,7 @@ Paths and commands below are relative to the repo root.
 
 End-to-end tests are Playwright, in `demo/e2e`, configured by `demo/playwright.config.ts`.
 `demo/e2e/fixtures.ts` holds the `demo` fixture, which opens the master page and connects
-three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the six
+three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the seven
 scenarios. The three that cut a connection use the `freezable` fixture: a second Chromium
 whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go silent without closing
 anything. CDP's network emulation (`offline`, `packetLoss`) was tried first and does not
@@ -12,6 +12,10 @@ cut an open data channel. Each cut costs the six to eight seconds Chromium takes
 ICE `disconnected`, plus about ten more for `connectionState` to reach `failed` in the
 scenario that waits for the remote to replace its connection. The signals do not exist on
 Windows.
+
+Both suites also cut the signaling server alone, with `routeSignaling`: it routes the
+signaling WebSocket of every page opened after it through Playwright, and closing that route
+leaves the data channels open. The remote must stay usable and show no error.
 
 The other half of that behaviour, a page shown again after being hidden, is covered by
 core's unit tests alone: every Playwright page reports itself visible.
@@ -33,7 +37,7 @@ the remote never starts listening. And the remotes are driven by synthetic
 and the page only sends when the angles change; a single dispatch would race the master's
 listener after a reconnection.
 
-That suite's third scenario connects seventeen remotes rather than the fixture's two, which
+That suite's fourth scenario connects seventeen remotes rather than the fixture's two, which
 is why `connectAccelerometerDemo` is exported next to the fixture that wraps it. Seventeen
 is not a round number chosen for effect: Chrome caps a page at sixteen active WebGL
 contexts, so it is the first count the master's shared canvas has to survive. It costs about

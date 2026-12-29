@@ -32,6 +32,7 @@ export default function Remote() {
     payload,
   ) => {
     logger.log({ event: "remote.disconnect", payload });
+    setPeerId(null);
   };
   const onRemoteReconnecting: WrcRemoteEvents["remote.reconnecting"] = (
     payload,
@@ -41,9 +42,6 @@ export default function Remote() {
   };
   const onRemoteReconnect: WrcRemoteEvents["remote.reconnect"] = (payload) => {
     logger.log({ event: "remote.reconnect", payload });
-    // `onPeerError` nulled `peerId` and put an error on screen, which disables
-    // every control. Reconnecting has to undo both, or a remote that came back
-    // is indistinguishable from one that never did.
     setPeerId(payload.id);
     setErrors(null);
     // `ready` narrows where it is read, and this callback is not that place:
@@ -53,15 +51,13 @@ export default function Remote() {
     }
   };
   const onPeerError = (error: Error) => {
-    setPeerId(null);
     logger.error({ event: "error", error });
-    // The errors core's own retry loop provokes are not worth showing: mid
-    // recovery `humanizeError` would advise reloading, which is the one thing
-    // the user should not do. Core knows whether it is retrying, so it answers
-    // rather than every page tracking it.
+    // Only logged: core is already retrying, or only the signaling server is
+    // lost and the connection to the master still works.
     if (isIgnorableError(error)) {
       return;
     }
+    setPeerId(null);
     setErrors([humanizeError(error)]);
   };
   const onData: WrcRemoteEvents["data"] = (_, data) => {

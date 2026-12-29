@@ -7,6 +7,9 @@ import {
   expectRemoteCountersUnordered,
   openMaster,
   openRemote,
+  readErrors,
+  readEvents,
+  routeSignaling,
   test,
   waitForPeerId,
 } from "./fixtures";
@@ -185,6 +188,30 @@ test("a remote sees its connection to the master cut, then resumed", async ({
   await expectRemoteCounters(masterPage, [remote], [2]);
 });
 
+test("a remote that only lost the signaling server stays usable", async ({
+  context,
+  demoMode,
+}) => {
+  const { masterPage } = await openMaster(context, demoMode);
+  const cutSignaling = await routeSignaling(context);
+  const remote = await openRemote(context, masterPage);
+
+  await cutSignaling();
+  await expect
+    .poll(async () =>
+      (await readEvents(remote.page)).some(
+        ({ event, error }) => event === "error" && error?.type === "network",
+      ),
+    )
+    .toBe(true);
+
+  const plus = remote.page.getByRole("button", { name: "+" });
+  await expect(plus).toBeEnabled();
+  await plus.click();
+  await expectRemoteCounters(masterPage, [remote], [1]);
+  expect(await readErrors(remote.page)).toEqual([]);
+});
+
 test("a remote replaces a connection that does not come back", async ({
   context,
   demoMode,
@@ -204,6 +231,8 @@ test("a remote replaces a connection that does not come back", async ({
     "remote.disconnect",
     "remote.interrupted",
   ]);
+  const plus = remote.page.getByRole("button", { name: "+" });
+  await expect(plus).toBeDisabled();
 
   freezable.thaw();
   await expectLatestEventSequence(remote.page, [
@@ -212,6 +241,7 @@ test("a remote replaces a connection that does not come back", async ({
     "remote.disconnect",
     "remote.interrupted",
   ]);
+  await expect(plus).toBeEnabled();
   await click(remote, "increment", 2);
   await expectRemoteCounters(masterPage, [remote], [2]);
 });
