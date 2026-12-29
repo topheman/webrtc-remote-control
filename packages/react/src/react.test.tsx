@@ -186,6 +186,34 @@ describe("react", () => {
       });
     });
 
+    it("should ignore the loss of the signaling server once connected", async () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const answers: boolean[] = [];
+      function ErrorConsumer() {
+        const { peer: currentPeer, isIgnorableError } = useRemote();
+        useEffect(() => {
+          currentPeer?.on("error", (error) => {
+            answers.push(isIgnorableError(error));
+          });
+        }, [currentPeer, isIgnorableError]);
+        return null;
+      }
+      render(
+        <RemoteProvider masterPeerId="master-peer-id" init={() => peer}>
+          <ErrorConsumer />
+        </RemoteProvider>,
+      );
+
+      peer.emitError({ type: "network" });
+      await act(async () => {
+        peer.emitOpen("remote-peer-id");
+        peer.lastConnection().emitOpen();
+      });
+      peer.emitError({ type: "network" });
+
+      expect(answers).toEqual([false, true]);
+    });
+
     it("should deliver a message the master sends before the consumer's effect subscribes", async () => {
       const peer = makeFakePeer({ id: "remote-peer-id" });
       const onData =
@@ -542,6 +570,8 @@ describe("react", () => {
       expect(isIgnorableError({ type: "network" })).toBe(false);
 
       await act(async () => peers[0]!.emitOpen());
+      // No new remote can join a master that lost the signaling server.
+      expect(isIgnorableError({ type: "network" })).toBe(false);
       act(() => peers[0]!.emitIdTaken());
       act(() => vi.advanceTimersByTime(8000));
 

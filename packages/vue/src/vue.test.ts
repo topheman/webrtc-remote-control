@@ -235,6 +235,34 @@ describe("vue", () => {
         );
       });
     });
+
+    it("should ignore the loss of the signaling server once connected", () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const answers: boolean[] = [];
+      const ErrorConsumer = defineComponent({
+        setup() {
+          const { state, isIgnorableError } = useRemote();
+          state.value.peer?.on("error", (error) => {
+            answers.push(isIgnorableError(error));
+          });
+        },
+        render: () => h("div"),
+      });
+      render(
+        makeRemoteRoot(
+          () => peer,
+          { masterPeerId: "master-peer-id" },
+          ErrorConsumer,
+        ),
+      );
+
+      peer.emitError({ type: "network" });
+      peer.emitOpen("remote-peer-id");
+      peer.lastConnection().emitOpen();
+      peer.emitError({ type: "network" });
+
+      expect(answers).toEqual([false, true]);
+    });
   });
 
   describe("options", () => {
@@ -444,6 +472,8 @@ describe("vue", () => {
       expect(isIgnorableError({ type: "network" })).toBe(false);
 
       peers[0]!.emitOpen();
+      // No new remote can join a master that lost the signaling server.
+      expect(isIgnorableError({ type: "network" })).toBe(false);
       peers[0]!.emitIdTaken();
       vi.advanceTimersByTime(8000);
 

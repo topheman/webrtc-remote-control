@@ -361,7 +361,7 @@ them. Do not track that yourself with a flag - `isIgnorableError` is handed out
 by `useMaster` and returns `true` for them while the provider retries. Nothing
 is intercepted - every error still reaches your handler, so log there freely;
 the predicate only decides what is worth putting on screen. `useRemote` hands
-out the same predicate, which covers one more case on that side - see
+out the same predicate, which covers more cases on that side - see
 [Telling the user about a reconnection](#telling-the-user-about-a-reconnection).
 
 ### 3. Remote Component Implementation
@@ -415,10 +415,16 @@ worth waiting" threshold is core's.
 function Remote() {
   const { ready, api, peer, humanizeError, isIgnorableError, reconnectNotice } =
     useRemote();
+  const [connected, setConnected] = useState(false);
   const [errors, setErrors] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (ready) {
+      setConnected(true);
+      setErrors(null);
+      api.on("remote.disconnect", () => {
+        setConnected(false);
+      });
       api.on("remote.interrupted", () => {
         setErrors(["The other screen is not answering..."]);
       });
@@ -429,6 +435,7 @@ function Remote() {
         setErrors([reconnectNotice(payload)]);
       });
       api.on("remote.reconnect", () => {
+        setConnected(true);
         setErrors(null);
       });
     }
@@ -437,6 +444,7 @@ function Remote() {
   // errors come from `peer`, not from `api`, so they get their own effect
   useEffect(() => {
     const onPeerError = (error: Error) => {
+      // leave the buttons alone here: the connection to the master may be fine
       if (isIgnorableError(error)) {
         return;
       }
@@ -447,10 +455,27 @@ function Remote() {
       peer?.off("error", onPeerError);
     };
   }, [peer]);
+
+  const increment = () => {
+    if (ready) {
+      api.send({ type: "COUNTER_INCREMENT" });
+    }
+  };
+
+  return (
+    <div>
+      {errors?.map((error) => (
+        <p key={error}>{error}</p>
+      ))}
+      <button onClick={increment} disabled={!connected}>
+        +
+      </button>
+    </div>
+  );
 }
 ```
 
-Three things are easy to get wrong here.
+Four things are easy to get wrong here.
 
 `remote.reconnect` has to undo everything the disconnection did - clear the
 errors, restore the peer id, re-send whatever state the master needs. A remote
@@ -465,7 +490,7 @@ back, the remote replaces it without any code of yours:
 comes - so clear the notice on `remote.reconnect` too. Messages sent during an
 interruption may be lost.
 
-And while the retry loop runs, peerjs emits `peer-unavailable` errors for the
+While the retry loop runs, peerjs emits `peer-unavailable` errors for the
 attempts that lose their race to the master re-registering. Passing those to
 `humanizeError` talks over the notice with advice to reload - the one thing the
 user does not need to do. Do not track that yourself with a flag: the
@@ -475,6 +500,16 @@ log there freely; the predicate only decides what is worth putting on screen. It
 says `true` for `peer-unavailable` while a reconnection is in flight, and for
 `unavailable-id` while the provider retries a reloaded page's stored id, as on
 the master - see [Showing errors](#showing-errors).
+
+And a remote can lose the signaling server alone, for example when iOS suspends
+the page: its `Peer` emits a `network` error while messages still reach the
+master. No `remote.reconnect` follows, so an error shown there would stay.
+`isIgnorableError` says `true` for it while the connection to the master is open,
+and `false` otherwise, where the error is worth showing. Do not disable the
+buttons on a peer error or on peerjs's `disconnected` event either: disable them
+on `remote.disconnect` and enable them again on `remote.reconnect`, as `connected`
+does above. To report the loss anyway, read `error.type` before calling the
+predicate.
 
 Both messages are overridable, on the provider, and either may be a value or a
 function of the payload - `{ id, attempt, nextDelayMs }`:
@@ -503,8 +538,8 @@ You should:
 
 - Use `useMaster` or `useRemote` for all WebRTC operations
 - Implement proper error handling, using the `humanizeError` function, on both
-  sides - after filtering out what `isIgnorableError` says the library is
-  already handling
+  sides - after filtering out what `isIgnorableError` says is not worth
+  showing
 - Clean up connections in useEffect
 - Decide on the master how long a remote that stopped answering keeps its place -
   see [When a remote stops answering](#when-a-remote-stops-answering)

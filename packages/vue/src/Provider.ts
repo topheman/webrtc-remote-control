@@ -38,10 +38,9 @@ type PreparedUtils<TReconnecting = string, TStalled = string> = ReturnType<
 >;
 
 /**
- * Whether an error the consumer just received from their `Peer` is one the
- * library is already recovering from, and so safe not to show anyone. On top
- * of what core's remote side ignores, both sides ignore the `unavailable-id`
- * the provider retries before the first `open`.
+ * Whether an error the consumer just received from their `Peer` is safe not to
+ * show anyone. Both sides ignore the `unavailable-id` the provider retries
+ * before the first `open`; the remote also ignores what core's remote side does.
  */
 type IsIgnorableError = (error: HumanizableError) => boolean;
 

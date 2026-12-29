@@ -285,14 +285,45 @@ peer.on("error", (error) => {
 
 Nothing is intercepted. You subscribe to your own `Peer` exactly as before and
 receive every event it emits; the predicate only answers a question, and you
-still write the `return`. It answers `true` only while a reconnection is in
-flight, and only for `peer-unavailable` and `unavailable-id` - the second when
-the signaling server still holds the remote's id from before the outage. No
-other error type is ever this library's doing. What it cannot do is tell which peer an error is about, since
+still write the `return`. It answers `true` for an error you can leave off the
+screen, in two cases:
+
+- a reconnection is in flight and the error is `peer-unavailable` or
+  `unavailable-id` - the second when the signaling server still holds the
+  remote's id from before the outage;
+- the connection to the master is open and the error is `network`, or
+  `socket-closed`, which peerjs declares but 1.5.5 never emits - see
+  [When a remote only loses the signaling server](#when-a-remote-only-loses-the-signaling-server).
+
+What it cannot do is tell which peer an error is about, since
 peerjs carries that id only inside the message text, so a page whose `Peer` also
-connects to ids this library does not manage should not call it.
+connects to ids this library does not manage should not call it. Call
+`prepare` once per `Peer` too: the predicate answers for all the connections
+bound through it together.
 
 Like `reconnectNotice`, it is handed out by the remote side alone.
+
+### When a remote only loses the signaling server
+
+The signaling server is only needed to connect. When iOS suspends a page, the
+socket to it can drop while the data channel to the master survives. The remote's
+`Peer` then emits a `network` error ("Lost connection to server.") although
+messages still reach the master, and since the connection never closed, no
+`remote.reconnect` follows to take an error message back.
+
+So `isIgnorableError` is `true` for it while the connection to the master is
+open, an interruption included. It is `false` before the first connection opens
+and during a reconnection, where the signaling server is needed and the error is
+worth showing.
+
+Do not disable your controls on that error, nor on peerjs's `disconnected`
+event: `remote.disconnect` and `remote.reconnect` tell when messages stop and
+start reaching the master. If the connection closes later, the remote rejoins the
+signaling server before reconnecting.
+
+An application that still wants to report the loss can read `error.type` before
+calling the predicate. A master should show it: it keeps its remotes, but no new
+one can join.
 
 ### Retrying an id the signaling server still holds
 
