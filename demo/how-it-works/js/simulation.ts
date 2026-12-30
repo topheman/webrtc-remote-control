@@ -33,7 +33,7 @@ export type Action =
 export type Network = "wifi" | "mobile" | "blocked";
 
 /** What the simulated application does with a message while the screen is away. */
-export type AppChoice = "ignore" | "keep";
+export type AppChoice = "send" | "ignore" | "keep";
 
 /** An action to perform by itself, `at` ms after the scenario starts. */
 export interface Step {
@@ -53,7 +53,7 @@ export type Native =
   | "RTCDataChannel close"
   | "ICE disconnected"
   | "ICE connected"
-  | "ICE failed"
+  | "connection failed"
   | "WebSocket close"
   | "WebSocket message"
   | "window online"
@@ -460,11 +460,11 @@ export class Simulation {
     }
   }
 
-  /** Changes what the application does; ignoring also drops what it had kept. */
+  /** Changes what the application does; only keeping leaves what it had kept. */
   choose(choice: AppChoice) {
     const { app } = this.state;
     app.choice = choice;
-    if (choice === "ignore") {
+    if (choice !== "keep") {
       app.kept = 0;
     }
   }
@@ -609,7 +609,7 @@ export class Simulation {
       conn.interruptedFor += TICK;
       if (conn.interruptedFor >= TIMING.fail) {
         conn.ice = "failed";
-        this.#inside("remote", "browser", "iceConnectionState: failed", {
+        this.#inside("remote", "browser", "connectionState: failed", {
           detail: "it gives up on this connection",
         });
       }
@@ -628,7 +628,10 @@ export class Simulation {
         }
       }
     } else if (conn.ice === "failed") {
-      this.#connectionClosed("ICE failed");
+      this.#inside("remote", "library", "closes the dead connection", {
+        detail: "peerjs only watches ICE, which may never say `failed`",
+      });
+      this.#connectionClosed("connection failed");
     }
   }
 
@@ -733,8 +736,8 @@ export class Simulation {
         this.#dropFromScreen(phoneId, "library only");
       }
       if (!current) {
-        this.#inside("master", "peerjs", "gets an OFFER that is too late", {
-          detail: "the phone has already replaced it with a newer one",
+        this.#inside("master", "peerjs", "answers an older OFFER too", {
+          detail: "the phone has dropped that attempt, so nothing comes of it",
         });
         return;
       }
@@ -1089,8 +1092,15 @@ export class Simulation {
     if (app.choice === "keep") {
       app.kept += 1;
       this.#log("remote", "app", "keeps a +1 for later");
+    } else if (app.choice === "send" && this.state.phone.conn) {
+      this.#log("remote", "app", "sends a +1, without any error");
+      this.#send();
     } else {
-      this.#log("remote", "app", "ignores a +1");
+      this.#log(
+        "remote",
+        "app",
+        app.choice === "send" ? "gets an error from send()" : "ignores a +1",
+      );
       this.state.packets.push({
         id: this.#id(),
         connId: 0,

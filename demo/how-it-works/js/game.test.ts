@@ -38,6 +38,25 @@ describe("Game", () => {
     expect(game.origin).toBeNull();
   });
 
+  it("opens a story at a step, the last one when there are fewer", () => {
+    const at = (id: string, index?: number) => {
+      const game = new Game(memory());
+      game.open(id, index);
+      return [game.player!.index, game.player!.done];
+    };
+    expect(at("tunnel")).toEqual([0, false]);
+    expect(at("tunnel", 2)).toEqual([2, false]);
+    expect(at("tunnel", 98)).toEqual([3, false]);
+  });
+
+  it("plays another step than the one left to take over, when asked to", () => {
+    const game = opened("server");
+    game.goForward();
+    game.takeOver();
+    game.open("server", 0);
+    expect([game.player!.index, game.player!.done]).toEqual([0, false]);
+  });
+
   it("starts another story from its beginning", () => {
     const game = opened("server");
     game.goForward();
@@ -111,6 +130,11 @@ describe("Game", () => {
     wait(game, 200);
     expect(game.player!.index).toBe(1);
     expect(readingTime(beat, true)).toBeGreaterThan(readingTime(beat, false));
+    for (const inside of [false, true]) {
+      expect(readingTime({ ...beat, lesson: "One more line." }, inside)).toBe(
+        readingTime(beat, inside) + 900,
+      );
+    }
   });
 
   it("freezes in the middle of a beat, then goes on from there", () => {

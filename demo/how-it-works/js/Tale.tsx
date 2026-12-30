@@ -37,6 +37,7 @@ function captionOfBeat({ beat, inside }: Player): Caption {
           layer,
           text: line,
         })),
+        lesson,
         app,
       }
     : { title, text, rows: [], lesson, app };
@@ -56,7 +57,7 @@ function describeEntry({ side, kind, name, detail, native }: LogEntry): string {
 /** What the scene says by itself, when the visitor is in command. */
 function captionOfScene({ simulation, log, inside }: Player): Caption {
   const { state } = simulation;
-  const { title, text } = explain(state);
+  const { mood, title, text } = explain(state);
   if (!inside && state.app.away && state.app.pressed > 0) {
     const words = `This app ${explainApp(state)}`;
     return { title, text: words, rows: [], app: true };
@@ -68,6 +69,10 @@ function captionOfScene({ simulation, log, inside }: Player): Caption {
           : [],
       )
     : [];
+  // When something is broken, how to repair it matters more than the details.
+  if (mood === "bad") {
+    return { title, text, rows: rows.slice(-1), app: false };
+  }
   return {
     title,
     text:

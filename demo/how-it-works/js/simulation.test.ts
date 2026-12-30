@@ -177,6 +177,47 @@ describe("simulation", () => {
     expect(simulation.state.screen.count).toBe(5);
   });
 
+  it("drops what the app kept once it stops keeping", () => {
+    const simulation = Simulation.connected();
+    simulation.choose("keep");
+    simulation.perform("network.off");
+    simulation.advance(6000);
+    simulation.perform("message.send");
+    expect(simulation.state.app.kept).toBe(1);
+    simulation.choose("send");
+    expect(simulation.state.app.kept).toBe(0);
+  });
+
+  it("loses what the app sends into a link that then closes", () => {
+    const simulation = Simulation.connected();
+    simulation.choose("send");
+    const press = () => {
+      simulation.perform("message.send");
+      return simulation.state.log.at(-1)!.name;
+    };
+    simulation.perform("network.off");
+    simulation.advance(6000);
+    expect(press()).toBe("sends a +1, without any error");
+    simulation.advance(12_000);
+    expect(events(simulation, "remote")).toContain("disconnect");
+    expect(press()).toBe("gets an error from send()");
+    simulation.perform("network.on");
+    simulation.advance(5000);
+    expect(events(simulation, "remote").at(-1)).toBe("reconnect");
+    expect(simulation.state.screen.count).toBe(0);
+  });
+
+  it("delivers what the app sends into a link that resumes", () => {
+    const simulation = Simulation.connected();
+    simulation.choose("send");
+    simulation.perform("network.off");
+    simulation.advance(6000);
+    simulation.perform("message.send");
+    simulation.perform("network.on");
+    simulation.advance(5000);
+    expect(simulation.state.screen.count).toBe(1);
+  });
+
   it("joins again with the same id when the phone is reloaded", () => {
     const simulation = Simulation.connected();
     const { id } = simulation.state.phone;
@@ -236,7 +277,7 @@ describe("simulation", () => {
     ]);
     const names = simulation.state.log.map(({ name }) => name);
     expect(names).toContain("keeps the OFFER");
-    expect(names).toContain("gets an OFFER that is too late");
+    expect(names).toContain("answers an older OFFER too");
     expect(names).not.toContain("peer-unavailable");
   });
 
@@ -287,7 +328,7 @@ describe("simulation", () => {
     const tunnel = causes(play("tunnel"), "remote");
     expect(tunnel.slice(0, 4)).toEqual([
       "interrupted ← ICE disconnected",
-      "disconnect ← ICE failed",
+      "disconnect ← connection failed",
       "reconnecting ← library only",
       "reconnecting ← library only",
     ]);

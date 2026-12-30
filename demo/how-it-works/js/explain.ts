@@ -234,6 +234,9 @@ export function explainInside({ phone, screen, server, signals }: State) {
 export function explainApp({ app }: State): string {
   const { away, choice, pressed } = app;
   const count = `${pressed} ${pressed === 1 ? "message" : "messages"}`;
+  if (choice === "send") {
+    return `sends what you press, link or no link (${pressed} so far).`;
+  }
   if (away) {
     return choice === "keep"
       ? `keeps what you press for later (${pressed} so far).`

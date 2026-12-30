@@ -29,7 +29,7 @@ const HEX = "0123456789ABCDEF";
 /** What makes a connection unique, new for each one like the real ones. */
 const secretsOf = (seed: string) => ({
   ufrag: scramble(seed, 4, LETTERS),
-  pwd: scramble(`${seed}pwd`, 24, LETTERS),
+  pwd: scramble(`pwd${seed}`, 24, LETTERS),
   fingerprint: scramble(seed, 64, HEX).match(/../g)!.join(":"),
 });
 

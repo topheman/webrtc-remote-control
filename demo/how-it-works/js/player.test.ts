@@ -176,14 +176,24 @@ describe("stories", () => {
     expect(player.simulation.state.phone.conn?.ice).toBe("connected");
   });
 
-  it("only delivers the messages the second app kept", () => {
+  it("only lets a new phone in once the screen is reloaded", () => {
+    expect(told("server")).toEqual([
+      ["master network", "remote network"],
+      [],
+      [],
+      ["master remote.disconnect", "remote peer-unavailable"],
+      ["master remote.connect", "remote bindConnection()"],
+    ]);
+  });
+
+  it("only delivers the messages of the app that keeps them", () => {
     const counts: number[] = [];
     const player = new Player(story("messages"));
     do {
       player.advance(Infinity);
       counts.push(player.simulation.state.screen.count);
     } while (player.next());
-    expect(counts).toEqual([0, 0, 1, 1, 3]);
+    expect(counts).toEqual([0, 0, 0, 0, 1, 1, 3]);
   });
 });
 

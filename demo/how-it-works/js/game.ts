@@ -17,8 +17,11 @@ export function readingTime(
 ): number {
   const shown = underTheHood
     ? inside.map(([layer, line]) => `${layer} ${line}`)
-    : [text, lesson];
-  const words = [title, ...shown].join(" ").split(/\s+/).filter(Boolean);
+    : [text];
+  const words = [title, ...shown, lesson]
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean);
   return 1000 + words.length * 300;
 }
 
@@ -97,10 +100,11 @@ export class Game {
   }
 
   /**
-   * Opens the story with this id, or the menu when there is none. A story left
-   * to take over opens where it was left, already played.
+   * Opens the story with this id at a beat, or the menu when there is none. A
+   * story left to take over opens where it was left, already played, unless
+   * another beat is asked for.
    */
-  open(id: string) {
+  open(id: string, index?: number) {
     const story = [FREE_PLAY, ...STORIES, ...WEBRTC_STORIES].find(
       (candidate) => candidate.id === id,
     );
@@ -114,12 +118,15 @@ export class Game {
       this.player = null;
       this.auto = false;
       this.#changed();
-    } else if (origin?.story === story) {
+    } else if (
+      origin?.story === story &&
+      (index ?? origin.index) === origin.index
+    ) {
       this.show(story, origin.index);
       this.player!.advance(Infinity);
       this.#changed();
     } else {
-      this.show(story);
+      this.show(story, index);
     }
   }
 

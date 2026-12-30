@@ -38,7 +38,8 @@ export class Player {
       ? Simulation.connected()
       : new Simulation(story.ways);
     this.#enter(0);
-    while (this.index < index && this.next());
+    const target = Math.min(index, story.beats.length - 1);
+    while (this.index < target && this.next());
   }
 
   get beat(): Beat {

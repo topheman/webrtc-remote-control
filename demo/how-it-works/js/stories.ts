@@ -88,7 +88,7 @@ export const STORIES: Story[] = [
       },
       {
         title: "It sends an invitation",
-        text: "It says who is calling, and at which address. The server only passes it on.",
+        text: "It says who is calling, and how it wants to talk. Its addresses follow. The server only passes them on.",
         inside: [
           [
             "library",
@@ -144,10 +144,7 @@ export const STORIES: Story[] = [
             "browser",
             "Carries the messages from page to page. Unplug the server and press +1: it still arrives.",
           ],
-          [
-            "peerjs",
-            "Its WebSocket stays open, in case a page has to be found again.",
-          ],
+          ["peerjs", "Keeps its WebSocket open, for a next call."],
         ],
         lesson: "The server introduces them. It never sees your messages.",
         direct: true,
@@ -174,7 +171,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "peerjs",
-            "The phone loses its WebSocket: a `network` error. `isIgnorableError` says true.",
+            "If the phone loses its WebSocket too, that is a `network` error, and `isIgnorableError` says true.",
           ],
           [
             "browser",
@@ -248,7 +245,7 @@ export const STORIES: Story[] = [
           ],
           [
             "library",
-            "`remote.resumed` on the screen. On the phone, it checks that the link answers within 2 s.",
+            "`remote.resumed` on the screen. The phone gives the link 2 s to answer.",
           ],
         ],
         lesson: "Interrupted is not disconnected. Wait before you say goodbye.",
@@ -324,12 +321,9 @@ export const STORIES: Story[] = [
         inside: [
           [
             "library",
-            "The screen knows this id: it closes the old link (`remote.disconnect`), then takes the new one (`remote.connect`).",
+            "The screen knows this id: `remote.disconnect` for the old link, `remote.connect` for the new one.",
           ],
-          [
-            "browser",
-            "New offer, new answer, new keys. Only the id is the same.",
-          ],
+          ["browser", "New offer, new keys. Only the id is the same."],
         ],
         lesson: "Store the score under the id, and the player finds it again.",
         steps: [{ at: 600, action: "message.send" }],
@@ -361,15 +355,15 @@ export const STORIES: Story[] = [
       },
       {
         title: "The phone gives up on the link",
-        text: "It gets `remote.disconnect`, and the library starts to look for the screen again.",
+        text: "It gets `remote.disconnect`, and the library starts to look for the screen again. The screen closes nothing: it keeps the place.",
         inside: [
           [
             "browser",
-            "On the phone, the link goes from `disconnected` to `failed`.",
+            "On the phone, `connectionState` goes from `disconnected` to `failed`.",
           ],
           [
             "library",
-            "`remote.disconnect`, then the first `remote.reconnecting`.",
+            "Closes the link itself, as Chrome may never tell PeerJS: `remote.disconnect`, then the first `remote.reconnecting`.",
           ],
           ["peerjs", "Cannot reach the server: `network` error."],
         ],
@@ -396,11 +390,8 @@ export const STORIES: Story[] = [
         title: "Light!",
         text: "The network is back, so the phone does not wait for its next turn: it tries at once.",
         inside: [
-          [
-            "library",
-            "Hears `online` on the window, and starts over from the first delay.",
-          ],
-          ["peerjs", "Registers with the same id, then sends the new offer."],
+          ["library", "Hears `online`, and starts over from the first delay."],
+          ["peerjs", "Registers again, then sends an offer."],
           ["browser", "Opens a new direct link."],
         ],
         lesson: "The library does the retries. Your code only shows them.",
@@ -459,10 +450,7 @@ export const STORIES: Story[] = [
         text: "The new page takes back the id of the old one, so the invitation finds it. They are linked again.",
         inside: [
           ["library", "Reads `5c7e` back from `sessionStorage`."],
-          [
-            "peerjs",
-            "Registers with it, and the server hands over the offers it kept.",
-          ],
+          ["peerjs", "Registers with it, gets the kept offers."],
           ["browser", "Answers the newest: a new link opens."],
         ],
         lesson:
@@ -525,7 +513,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "Reports `disconnected` on the screen. What comes next, and when, depends on the browser.",
+            "`disconnected` on the screen. What comes next depends on the browser.",
           ],
           ["library", "`remote.interrupted`. It closes nothing by itself."],
         ],
@@ -566,7 +554,6 @@ export const STORIES: Story[] = [
           ],
           ["peerjs", "Needs that server only to send an offer or an answer."],
         ],
-        lesson: "Only new phones, and reconnections, need the server.",
         direct: true,
         steps: [
           { at: 600, action: "message.send" },
@@ -574,6 +561,60 @@ export const STORIES: Story[] = [
           { at: 2400, action: "message.send" },
         ],
         duration: 3300,
+      },
+      {
+        title: "The server is back",
+        text: "It knows nobody any more, and the screen does not register again by itself. The linked phone sees no difference.",
+        inside: [
+          [
+            "peerjs",
+            "Does not open a closed WebSocket again by itself: the server does not know `5c7e`.",
+          ],
+          [
+            "library",
+            "Has the phone register again, but only when it must reconnect. On the screen, it does nothing.",
+          ],
+        ],
+        steps: [
+          { at: 600, action: "server.on" },
+          { at: 1600, action: "message.send" },
+        ],
+        duration: 2500,
+      },
+      {
+        title: "A new phone finds nobody",
+        text: "Another phone scans the code, but the server does not know the screen: `peer-unavailable`. A first connection is not retried.",
+        inside: [
+          [
+            "peerjs",
+            "Sends an offer to `5c7e`. The server keeps it about 5 s, then answers `EXPIRE`: a `peer-unavailable` error.",
+          ],
+          ["library", "Only retries for a phone that has already been linked."],
+        ],
+        steps: [
+          { at: 500, action: "phone.close" },
+          { at: 1300, action: "phone.open" },
+        ],
+        duration: 8000,
+        pace: 2,
+        errors: true,
+      },
+      {
+        title: "Reload the screen",
+        text: "Its page registers with the same id, so the same QR code works again. The phone scans it once more, and joins.",
+        inside: [
+          ["library", "Reads `5c7e` back from `sessionStorage`."],
+          ["peerjs", "Registers with it: phones can find the screen again."],
+        ],
+        lesson:
+          "Once the server is back, reload the screen to let new players in.",
+        steps: [
+          { at: 500, action: "screen.reload" },
+          { at: 2600, action: "phone.close" },
+          { at: 3300, action: "phone.open" },
+          { at: 5000, action: "message.send" },
+        ],
+        duration: 6000,
       },
     ],
   },
@@ -599,12 +640,45 @@ export const STORIES: Story[] = [
         pace: 2,
       },
       {
-        title: "A first app ignores them",
+        title: "An app that does nothing special",
+        text: "It calls `send()` as usual. No error, but no promise either: the message may never arrive.",
+        inside: [
+          [
+            "library",
+            "The link still exists, so `send()` hands it the message. No error, and nothing says that it did not arrive.",
+          ],
+          ["browser", "Holds the message: nobody answers at the other end."],
+        ],
+        choose: "send",
+        app: true,
+        steps: [
+          { at: 400, action: "message.send" },
+          { at: 1000, action: "message.send" },
+        ],
+        duration: 2200,
+      },
+      {
+        title: "Then the link closes",
+        text: "`remote.disconnect`: what was waiting is lost. There is no link any more, so `send()` throws an error.",
+        inside: [
+          ["browser", "Drops the messages it held, along with the link."],
+          [
+            "library",
+            "`remote.disconnect`. Until there is a new link, `send()` throws: this app has to catch it, or not to call it.",
+          ],
+        ],
+        app: true,
+        steps: [{ at: 8300, action: "message.send" }],
+        duration: 9500,
+        pace: 2.5,
+      },
+      {
+        title: "Another app ignores them",
         text: "For a joystick, a late move is a wrong move: what is pressed now is dropped.",
         inside: [
           [
             "library",
-            "Has nothing to do here: between the two events, this app does not call `send()`.",
+            "Has nothing to do here: as long as it is cut, this app does not call `send()`.",
           ],
         ],
         choose: "ignore",
@@ -617,20 +691,20 @@ export const STORIES: Story[] = [
       },
       {
         title: "Back, and the count has not moved",
-        text: "The app gets `remote.resumed`, and new messages go through again.",
+        text: "The app gets `remote.reconnect`, and new messages go through again.",
         inside: [
-          ["browser", "The same link is `connected` again."],
-          ["library", "`remote.resumed` on both sides."],
+          ["browser", "Opens a new link."],
+          ["library", "`remote.reconnect` on the phone: `send()` works again."],
         ],
         steps: [
           { at: 400, action: "network.on" },
-          { at: 1500, action: "message.send" },
+          { at: 2000, action: "message.send" },
         ],
-        duration: 2500,
+        duration: 3000,
       },
       {
-        title: "A second app keeps them",
-        text: "For a vote, late is better than never: same cut, but this app puts them aside.",
+        title: "A third app keeps them",
+        text: "For a vote, late is better than never: at the next cut, this app puts them aside.",
         inside: [
           [
             "library",
@@ -649,13 +723,10 @@ export const STORIES: Story[] = [
       },
       {
         title: "Back, and it sends them",
-        text: "On `remote.resumed`, the app sends what it had kept.",
+        text: "On `remote.resumed`, the app sends what it had kept. After a longer cut: on `remote.reconnect`.",
         inside: [
-          ["library", "Emits `remote.resumed`, and nothing more."],
-          [
-            "browser",
-            "Carries what the app now sends, like any other message.",
-          ],
+          ["library", "Emits `remote.resumed`, nothing more."],
+          ["browser", "Carries what the app sends, as usual."],
         ],
         lesson: "The library says when. Keep or ignore: your app decides.",
         app: true,
@@ -775,16 +846,19 @@ export const WEBRTC_STORIES: Story[] = [
       },
       {
         title: "The phone walks out",
-        text: "From Wi-Fi to 5G, its address changes and the old way leads nowhere. PeerJS alone would stop there: the library finds the screen again.",
+        text: "From Wi-Fi to 5G, its address changes and the old way leads nowhere. PeerJS alone would not call again: the library does, and finds the screen.",
         inside: [
-          ["browser", "The pair in use is silent, then `failed`."],
+          [
+            "browser",
+            "The link is silent, then `connectionState` is `failed`.",
+          ],
           [
             "peerjs",
-            "Closes the connection on `failed`. Alone, it would stop there.",
+            "Only watches ICE, which may never fail in Chrome. Would not call again.",
           ],
           [
             "library",
-            "Has PeerJS register again and call the screen. `remote.reconnect`: `7f3a`, the same player.",
+            "Closes the dead link, has PeerJS call again. `remote.reconnect`: the same `7f3a`.",
           ],
         ],
         letter: "offer",
@@ -857,12 +931,9 @@ export const WEBRTC_STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "Encrypts from page to page (DTLS): the TURN server cannot read what it carries.",
+            "Encrypts from page to page (DTLS): the TURN server cannot read it.",
           ],
-          [
-            "peerjs",
-            "Loses its WebSocket: a `network` error, harmless while linked.",
-          ],
+          ["peerjs", "Loses its WebSocket: harmless while linked."],
         ],
         lesson:
           "Direct if possible, relayed if not. Never through the signaling server.",

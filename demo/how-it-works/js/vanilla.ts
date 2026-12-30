@@ -29,8 +29,8 @@ export const VANILLA: {
   },
   {
     name: "remote.disconnect",
-    natives: ["RTCDataChannel close", "ICE failed", "library only"],
-    text: "`close` on the `RTCDataChannel`, or `iceConnectionState` at `failed`. Or nothing at all: the library also closes a link that stays silent after a long sleep, or that a newer one replaces.",
+    natives: ["RTCDataChannel close", "connection failed", "library only"],
+    text: "`close` on the `RTCDataChannel`, or `connectionState` at `failed`. Or nothing at all: the library also closes a link that stays silent after a long sleep, or that a newer one replaces.",
   },
   {
     name: "remote.reconnecting",

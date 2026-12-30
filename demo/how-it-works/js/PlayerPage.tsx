@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
+import { formatAddress } from "./address";
 import Controls from "./Controls";
 import { openEnvelope } from "./envelopes";
 import { EVENT_COUNT } from "./game";
@@ -86,14 +87,22 @@ export default function PlayerPage({
   const { inside, origin, visit, ended } = game;
   const title = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const exit = `#${origin?.story.id ?? ""}`;
+  const exit = origin ? formatAddress(origin.story.id, origin.index) : "#";
   const { letter, letters } = player;
   const ready = done && !game.auto;
 
   const takeOver = () => {
-    history.pushState(null, "", `#${FREE_PLAY.id}`);
+    history.pushState(null, "", formatAddress(FREE_PLAY.id));
     game.takeOver();
   };
+
+  useEffect(() => {
+    const menuTitle = document.title;
+    document.title = `${story.title} - ${menuTitle}`;
+    return () => {
+      document.title = menuTitle;
+    };
+  }, [story]);
 
   useEffect(() => {
     (next.current ?? title.current)?.focus({ preventScroll: true });
@@ -222,8 +231,8 @@ export default function PlayerPage({
                   } as CSSProperties
                 }
                 onClick={({ detail }) => {
-                  // The second half of a double click would skip a step unseen.
-                  if (detail !== 2) {
+                  // The rest of a double or triple click would skip steps unseen.
+                  if (detail <= 1) {
                     game.goForward();
                   }
                 }}
