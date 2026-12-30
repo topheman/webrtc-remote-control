@@ -1,5 +1,6 @@
 import type { Game } from "./game";
 import type { Player } from "./player";
+import { PLAYERS } from "./scene";
 import type { Action, Network } from "./simulation";
 import StartOver from "./StartOver";
 
@@ -74,7 +75,11 @@ export default function Controls({ game, player, onRestart }: ControlsProps) {
           aria-labelledby={`target-${target}`}
           data-target={target}
         >
-          <b id={`target-${target}`}>{title}</b>
+          <b id={`target-${target}`}>
+            {player.isCrowd && target === "phone"
+              ? `${PLAYERS[0].avatar} ${PLAYERS[0].name}'s phone`
+              : title}
+          </b>
           {[
             ...buttons,
             ...(target === "phone"

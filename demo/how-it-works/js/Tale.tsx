@@ -55,9 +55,9 @@ function describeEntry({ side, kind, name, detail, native }: LogEntry): string {
 }
 
 /** What the scene says by itself, when the visitor is in command. */
-function captionOfScene({ simulation, log, inside }: Player): Caption {
+function captionOfScene({ simulation, log, inside, isCrowd }: Player): Caption {
   const { state } = simulation;
-  const { mood, title, text } = explain(state);
+  const { mood, title, text } = explain(state, isCrowd);
   if (!inside && state.app.away && state.app.pressed > 0) {
     const words = `This app ${explainApp(state)}`;
     return { title, text: words, rows: [], app: true };

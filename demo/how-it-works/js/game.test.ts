@@ -166,9 +166,9 @@ describe("Game", () => {
 
   it("has no +1 to press in a story while the link is down", () => {
     const game = opened("tunnel");
-    expect(game.player!.canPress).toBe(true);
+    expect(game.player!.canPress()).toBe(true);
     game.goForward();
-    expect(game.player!.canPress).toBe(false);
+    expect(game.player!.canPress()).toBe(false);
     game.press();
     expect(game.player!.simulation.state.packets).toEqual([]);
   });

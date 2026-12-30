@@ -20,7 +20,8 @@ import {
 import { TIMING } from "./simulation";
 import type { State } from "./simulation";
 
-const QR_CODE = qrCodePath();
+/** The path of the QR code of the screen. */
+export const QR_CODE = qrCodePath();
 
 /** How long before a planned action the scene announces it, in simulated ms. */
 const CUE = { "message.send": 350, "screen.reload": 1100 };
@@ -29,11 +30,17 @@ const CUE = { "message.send": 350, "screen.reload": 1100 };
 const PRESS = 250;
 
 /** What the code of a page is told, and by which browser event under the hood. */
-function Bubbles({ bubbles, inside }: { bubbles: Bubble[]; inside: boolean }) {
+export function Bubbles({
+  bubbles,
+  inside,
+}: {
+  bubbles: Bubble[];
+  inside: boolean;
+}) {
   return bubbles.map((bubble) => {
     const { label, tone } = describeBubble(bubble);
     return (
-      <li key={bubble.name} data-tone={tone}>
+      <li key={`${bubble.seat} ${bubble.name}`} data-tone={tone}>
         {label}
         {inside && bubble.native && <small>← {bubble.native}</small>}
       </li>
@@ -48,7 +55,7 @@ interface BrowserBarProps {
 }
 
 /** The top of a browser window, where a reload shows. */
-function BrowserBar({ loading, children }: BrowserBarProps) {
+export function BrowserBar({ loading, children }: BrowserBarProps) {
   return (
     <span className="bar" aria-hidden="true">
       <span className="reload">↻</span>
@@ -61,7 +68,8 @@ function BrowserBar({ loading, children }: BrowserBarProps) {
   );
 }
 
-const loadingOf = (page: string, loadingFor: number) =>
+/** How far a page is in its loading, from 0 to 1, or `null` once it is there. */
+export const loadingOf = (page: string, loadingFor: number) =>
   page === "loading" ? loadingFor / TIMING.pageLoad : null;
 
 function ScreenPage({ screen }: State) {

@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 
 import { formatAddress } from "./address";
 import Controls from "./Controls";
+import Crowd from "./Crowd";
 import { openEnvelope } from "./envelopes";
 import { EVENT_COUNT } from "./game";
 import type { Game } from "./game";
@@ -181,14 +182,18 @@ export default function PlayerPage({
         </div>
       </header>
 
-      <Stage
-        player={player}
-        ahead={game.ahead}
-        canPress={player.canPress && !game.paused}
-        invites={game.ended && !game.pressed}
-        onPress={() => game.press()}
-        onUnplug={() => game.unplug()}
-      />
+      {player.isCrowd ? (
+        <Crowd game={game} player={player} />
+      ) : (
+        <Stage
+          player={player}
+          ahead={game.ahead}
+          canPress={player.canPress() && !game.paused}
+          invites={game.ended && !game.pressed}
+          onPress={() => game.press()}
+          onUnplug={() => game.unplug()}
+        />
+      )}
       <Tale player={player} titleRef={title} />
 
       {free ? (

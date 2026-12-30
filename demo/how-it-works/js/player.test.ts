@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { Player } from "./player";
-import { STORIES, WEBRTC_STORIES } from "./stories";
+import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
 
 const ALL = [...STORIES, ...WEBRTC_STORIES];
 
@@ -72,7 +72,7 @@ describe("stories", () => {
     while (player.beat.title !== "In the same room") {
       player.advance(Infinity);
       senders.push(player.letter?.from);
-      expect(player.canPress).toBe(false);
+      expect(player.canPress()).toBe(false);
       player.next();
     }
     expect(senders).toEqual(["server", "phone", "phone", "screen"]);
@@ -293,5 +293,108 @@ describe("Player", () => {
       ).toEqual(latest);
     }
     expect(names.size).toBeGreaterThan(3);
+  });
+});
+
+describe("several phones", () => {
+  /** The bubbles of the screen at the end of a step, with the seat they name. */
+  const onScreen = (player: Player) =>
+    player.bubbles
+      .filter(({ side }) => side === "master")
+      .map(({ name, seat }) => `${name} ${seat}`);
+  const scores = (player: Player) =>
+    player.simulations.map(({ state }) => state.screen.count);
+  /** The story, at the end of a step. */
+  const crowdAt = (step: number) => {
+    const player = new Player(story("crowd"), step - 1);
+    player.advance(Infinity);
+    return player;
+  };
+
+  it("gives each phone an id and a link of its own", () => {
+    const { simulations } = crowdAt(1);
+    const ids = simulations.map(({ state }) => state.phone.id);
+    expect(new Set(ids).size).toBe(3);
+    simulations.forEach(({ state }) =>
+      expect(state.screen.remotes).toMatchObject([
+        { id: state.phone.id, ice: "connected" },
+      ]),
+    );
+  });
+
+  it("tells the screen which phone each event is about", () => {
+    expect(onScreen(crowdAt(1))).toEqual([
+      "remote.connect 0",
+      "remote.connect 1",
+      "remote.connect 2",
+    ]);
+  });
+
+  it("tells once what the screen does for all phones", () => {
+    const player = new Player(story("crowd"), 2);
+    player.advance(1000);
+    expect(player.log.map(({ name }) => name)).toEqual(["sendAll()"]);
+  });
+
+  it("answers every phone, or a single one", () => {
+    const player = new Player(story("crowd"), 2);
+    const received = () =>
+      player.simulations.map(({ state }) => state.app.received?.text);
+    player.advance(2500);
+    expect(received()).toEqual(["🎉", "🎉", "🎉"]);
+    player.advance(Infinity);
+    expect(received()).toEqual(["🎉", "🏆", "🎉"]);
+    expect(onScreen(player)).toEqual(["sendAll() undefined", "sendTo() 1"]);
+  });
+
+  it("only cuts one phone, and gives it back its score", () => {
+    const player = crowdAt(3);
+    const [fox, panda, frog] = scores(player);
+    const { id } = player.simulations[1]!.state.phone;
+    player.next();
+    player.advance(Infinity);
+    expect(onScreen(player)).toEqual(["remote.interrupted 1"]);
+    expect(scores(player)).toEqual([fox! + 2, panda, frog! + 1]);
+    player.next();
+    player.advance(Infinity);
+    expect(onScreen(player)).toEqual([
+      "remote.disconnect 1",
+      "remote.connect 1",
+    ]);
+    expect(player.simulations[1]!.state.phone.id).toBe(id);
+    expect(scores(player)[1]).toBe(panda! + 1);
+  });
+
+  it("only commands the first phone, but the screen for all", () => {
+    const player = crowdAt(5);
+    player.takeOver();
+    player.act("phone.close");
+    player.advance(5000);
+    const pages = player.simulations.map(({ state }) => state.phone.page);
+    expect(pages).toEqual(["absent", "visible", "visible"]);
+    player.act("screen.reload");
+    const screens = player.simulations.map(({ state }) => state.screen.page);
+    expect(screens).toEqual(["loading", "loading", "loading"]);
+  });
+
+  it("starts the score of a new phone from nothing", () => {
+    const player = crowdAt(5);
+    const [, panda, frog] = scores(player);
+    player.takeOver();
+    player.act("phone.close");
+    player.advance(5000);
+    player.act("phone.open");
+    expect(scores(player)).toEqual([0, panda, frog]);
+  });
+
+  it("skips to what the application hears, or to every step inside", () => {
+    const skipped = (inside: boolean) => {
+      const player = new Player(FREE_PLAY, 0, inside);
+      player.act("phone.open");
+      player.skip();
+      return player.log.at(-1)!.kind;
+    };
+    expect(skipped(true)).toBe("inside");
+    expect(skipped(false)).not.toBe("inside");
   });
 });

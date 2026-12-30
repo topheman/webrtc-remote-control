@@ -24,8 +24,10 @@ export const SIGNAL_LABELS: Record<SignalKind, readonly [string, string]> = {
   expire: ["⌛ Nobody", "⌛ EXPIRE"],
 };
 
+type Lines = Record<"phone" | "screen", { page: Point; server: Point }>;
+
 /** The visible part of each line to the server. */
-const LINES: Record<"phone" | "screen", { page: Point; server: Point }> = {
+const LINES: Lines = {
   phone: { page: [70, 50], server: [54, 20] },
   screen: { page: [35, 50], server: [46, 20] },
 };
@@ -99,20 +101,24 @@ const between = (start: Point, end: Point, ratio: number): Point => [
 ];
 
 /** Where a signal is, `ahead` ms after the last tick. */
-export function signalPosition(signal: Signal, ahead: number): Point {
+export function signalPosition(
+  signal: Signal,
+  ahead: number,
+  lines = LINES,
+): Point {
   const { from, to, duration, lostFor } = signal;
   const elapsed = signal.elapsed + (lostFor === null ? ahead : 0);
   const progress = Math.min(1, Math.max(0, elapsed / duration));
   if (from === "server") {
-    const line = LINES[to as "phone" | "screen"];
+    const line = lines[to as "phone" | "screen"];
     return between(line.server, line.page, progress);
   }
   if (to === "server") {
-    return between(LINES[from].page, LINES[from].server, progress);
+    return between(lines[from].page, lines[from].server, progress);
   }
   return progress < 0.5
-    ? between(LINES[from].page, LINES[from].server, progress * 2)
-    : between(LINES[to].server, LINES[to].page, progress * 2 - 1);
+    ? between(lines[from].page, lines[from].server, progress * 2)
+    : between(lines[to].server, lines[to].page, progress * 2 - 1);
 }
 
 /** The visible part of the way to the STUN server, from each side. */
@@ -163,6 +169,36 @@ export function messagePosition(progress: number, network: Network): Point {
   return through(network === "blocked" ? RELAY : [63.5, 74], progress);
 }
 
+/** Who holds each phone, when several share the screen. */
+export const PLAYERS = [
+  { avatar: "🦊", name: "Fox" },
+  { avatar: "🐼", name: "Panda" },
+  { avatar: "🐸", name: "Frog" },
+] as const;
+
+/** The middle of each phone, from top to bottom, when there are several. */
+export const seatY = (seat: number): number => 18 + seat * 32;
+
+/** The lines to the server, for one phone among several. */
+export const seatLines = (seat: number): Lines => ({
+  phone: { page: [66, seatY(seat)], server: [48, 14] },
+  screen: { page: [25, 50], server: [36, 20] },
+});
+
+/** Where a message is, between one phone among several and the screen. */
+export function seatMessagePosition(
+  seat: number,
+  progress: number,
+  isReply: boolean,
+): Point {
+  const phone: Point = [80, seatY(seat)];
+  const screen: Point = [38, 74];
+  const ratio = Math.min(1, Math.max(0, progress));
+  return isReply
+    ? between(screen, phone, ratio)
+    : between(phone, screen, ratio);
+}
+
 /** What the direct link looks like, which neither side knows as a whole. */
 export function linkState({ phone, screen }: State): string {
   const { conn } = phone;
@@ -208,14 +244,23 @@ const TONES: Record<string, string> = {
   "remote.reconnect": "good",
   "remote.resumed": "good",
   "bindConnection()": "good",
+  "sendAll()": "good",
+  "sendTo()": "good",
   "remote.interrupted": "warn",
   "remote.reconnecting": "warn",
 };
 
 /** The words and the colour of a bubble. */
-export function describeBubble({ kind, name, times }: Bubble) {
+export function describeBubble({ kind, name, times, side, seat }: Bubble) {
+  // The phones show who they are, the screen says whom it is about.
+  const who =
+    side === "master" && seat !== undefined ? ` ${PLAYERS[seat]!.avatar}` : "";
   const label =
-    kind === "error" ? `error: ${name}` : kind === "call" ? `${name} ✓` : name;
+    (kind === "error"
+      ? `error: ${name}`
+      : kind === "call"
+        ? `${name} ✓`
+        : name) + who;
   return {
     label: times > 1 ? `${label} ×${times}` : label,
     tone: TONES[name] ?? "bad",

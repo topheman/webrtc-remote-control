@@ -187,11 +187,11 @@ export class Game {
     }
   }
 
-  /** Presses the +1 of the phone, in free play or during a story. */
-  press() {
+  /** Presses the +1 of a phone, in free play or during a story. */
+  press(seat = 0) {
     if (this.player && !this.paused) {
       this.pressed = true;
-      this.player.press();
+      this.player.press(seat);
       this.#changed();
     }
   }
@@ -207,7 +207,7 @@ export class Game {
 
   /** Jumps to the next thing that happens, when the visitor is in command. */
   skip() {
-    this.player?.simulation.skipToNext(this.inside);
+    this.player?.skip();
     this.#changed();
   }
 
@@ -239,7 +239,7 @@ export class Game {
         this.goForward();
         return;
       }
-      if (player.simulation.state.packets.length === 0) {
+      if (!player.isDelivering) {
         this.#owed = 0;
         return;
       }

@@ -305,15 +305,6 @@ describe("simulation", () => {
     expect(simulation.state.phone.loop).toBeNull();
   });
 
-  it("skips to what the application hears about, or to every step inside", () => {
-    const simulation = new Simulation();
-    simulation.perform("phone.open");
-    simulation.skipToNext(true);
-    expect(simulation.state.log.at(-1)!.kind).toBe("inside");
-    simulation.skipToNext();
-    expect(simulation.state.log.at(-1)!.name).toBe("bindConnection()");
-  });
-
   /** What the browser fired before each event, as `event ← native`. */
   const causes = ({ state }: Simulation, side: "master" | "remote") =>
     state.log

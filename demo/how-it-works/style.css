@@ -845,6 +845,7 @@ button.plus {
     font-size: 12px;
   }
   /* Only the emoji: the messages of the screen pass next to it. */
+  .crowd .clock b,
   .stun ~ .clock b {
     width: 1.5em;
     overflow: hidden;
@@ -1054,7 +1055,9 @@ button.plus {
   min-width: 0;
 }
 /* Shows which device the buttons under the pointer act on. */
-.player:has([data-target="phone"]:is(:hover, :focus-within)) .phone .glass,
+.player:has([data-target="phone"]:is(:hover, :focus-within))
+  .phone:not(.phone ~ .phone)
+  .glass,
 .player:has([data-target="screen"]:is(:hover, :focus-within)) .screen .glass,
 .player:has([data-target="server"]:is(:hover, :focus-within)) .server-box {
   box-shadow: 0 0 0 4px #f0a35e;
@@ -1313,6 +1316,152 @@ button.plus {
 }
 .bubbles li:nth-last-child(n + 5) {
   display: none;
+}
+/* Several phones, held sideways and stacked, so that each link has its own way. */
+.crowd .server {
+  left: 41%;
+}
+.crowd .screen {
+  left: 3cqw;
+  width: 42cqw;
+}
+.crowd .screen .glass {
+  height: min(42cqh, 34cqw + 40px);
+}
+.crowd .seat {
+  top: var(--y);
+  right: 2.5cqw;
+  bottom: auto;
+  width: min(33cqw, 260px);
+  transform: translateY(-50%);
+}
+.crowd .seat .glass {
+  flex-direction: row;
+  justify-content: space-evenly;
+  gap: 4px;
+  height: min(27cqh, 130px);
+  border-width: 5px;
+  border-radius: 16px;
+}
+.crowd .seat .plus {
+  width: min(13cqw, 13cqh, 60px);
+  height: min(13cqw, 13cqh, 60px);
+  font-size: min(18px, 7cqh);
+}
+.crowd .finger {
+  top: 50%;
+  left: 45%;
+  font-size: min(30px, 11cqh);
+}
+.who {
+  display: grid;
+  justify-items: center;
+  font-size: min(26px, 9cqh);
+  line-height: 1.1;
+}
+.who small {
+  font-size: 12px;
+}
+.who small:not([data-network="wifi"]) {
+  color: var(--hue);
+  font-weight: bold;
+}
+.lobby {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8%;
+  width: 100%;
+}
+.lobby .qr {
+  width: 38%;
+  height: auto;
+  max-height: 26cqh;
+}
+.scores {
+  margin: 0;
+  padding: 0;
+  font-size: min(24px, 5.6cqh, 5.5cqw);
+  line-height: 1.3;
+  text-align: left;
+  list-style: none;
+  white-space: nowrap;
+}
+.scores b {
+  display: inline-block;
+  color: var(--brand);
+  animation: pop 0.3s;
+}
+.scores [data-silent] {
+  opacity: 0.65;
+}
+.reply {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  font-size: min(48px, 16cqh);
+  line-height: 1;
+  animation: pop 0.3s;
+}
+.packet[data-reply] {
+  background: var(--card);
+}
+.detour {
+  position: absolute;
+  z-index: 1;
+  padding: 1px 7px;
+  border: 2px solid #1d7a40;
+  border-radius: 8px;
+  background: #e3f6e9;
+  color: #1d7a40;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+/* On the top edge of its phone, away from the one above. */
+.crowd .seat .bubbles {
+  right: 0;
+  bottom: calc(100% - 16px);
+  left: auto;
+  z-index: 3;
+  justify-items: end;
+  transform: none;
+}
+.crowd .seat .bubbles small,
+.crowd .seat .bubbles li::after {
+  display: none;
+}
+@container (max-width: 560px) {
+  .crowd .seat {
+    width: 34cqw;
+  }
+  .crowd .seat .glass {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .crowd .seat .bubbles {
+    right: -5px;
+  }
+  .detour {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .detour span {
+    display: none;
+  }
+}
+@container (max-height: 310px) {
+  .crowd .server {
+    top: 1%;
+    left: 39%;
+  }
+  .crowd .server .caption {
+    display: none;
+  }
 }
 /* A short scene only has room for the latest things said. */
 @container (max-height: 400px) {

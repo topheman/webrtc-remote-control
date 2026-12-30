@@ -40,6 +40,8 @@ export interface Story {
   question: string;
   /** Whether the phone has already joined when the story starts. */
   connected: boolean;
+  /** How many phones there are around the screen, one by default. */
+  phones?: number;
   /** Whether to show the networks, and the ways between them. */
   ways?: boolean;
   /** Whether to open under the hood, whatever the visitor chose elsewhere. */
@@ -58,7 +60,7 @@ export const STORIES: Story[] = [
     beats: [
       {
         title: "A screen waits for a phone",
-        text: "It is registered on a signaling server, under an id. Its QR code holds that id.",
+        text: "It is registered on a signaling server, under an id. A phone needs that id to find it.",
         inside: [
           [
             "peerjs",
@@ -69,6 +71,22 @@ export const STORIES: Story[] = [
             "Keeps that id in `sessionStorage`, so the QR code survives a reload.",
           ],
         ],
+        duration: 300,
+      },
+      {
+        title: "What is in the QR code?",
+        text: "Just a link to your phone page, with the id of the screen: `your.app/remote#5c7e`. Send it by e-mail, it works as well.",
+        inside: [
+          [
+            "library",
+            "Gives your app the id `5c7e`, and draws nothing. The link and its QR code are up to you.",
+          ],
+          [
+            "peerjs",
+            "Only needs the id to call the screen, however it got to the phone: QR code, e-mail, chat…",
+          ],
+        ],
+        app: true,
         duration: 300,
       },
       {
@@ -520,6 +538,110 @@ export const STORIES: Story[] = [
         lesson: "Start a timer on `remote.interrupted` to free the place.",
         duration: 6000,
         pace: 2,
+      },
+    ],
+  },
+  {
+    id: "crowd",
+    icon: "👥",
+    title: "Several phones",
+    question: "Three friends, one screen. How does it cope?",
+    connected: false,
+    phones: 3,
+    beats: [
+      {
+        title: "Three friends scan the same code",
+        text: "One link for everybody: the QR code only holds the id of the screen. Each phone gets its own id, and the screen one `remote.connect` for each.",
+        inside: [
+          [
+            "peerjs",
+            "Each phone registers under its own id, then sends its own offer to `5c7e`.",
+          ],
+          [
+            "browser",
+            "Opens one `RTCPeerConnection` per phone: the screen now holds three.",
+          ],
+        ],
+        steps: [
+          { at: 300, action: "phone.open" },
+          { at: 700, action: "phone.open", phone: 1 },
+          { at: 1100, action: "phone.open", phone: 2 },
+        ],
+        duration: 2600,
+        pace: 0.5,
+        signals: true,
+      },
+      {
+        title: "One link per phone",
+        text: "Every message comes with the id of its sender, so your app can keep a score for each.",
+        inside: [
+          [
+            "browser",
+            "Three links that know nothing of each other. None goes from phone to phone.",
+          ],
+          ["library", "Emits `data` with the `id` of the phone that sent it."],
+        ],
+        steps: [
+          { at: 500, action: "message.send", phone: 1 },
+          { at: 1000, action: "message.send" },
+          { at: 1500, action: "message.send", phone: 2 },
+          { at: 2000, action: "message.send", phone: 1 },
+        ],
+        duration: 3000,
+      },
+      {
+        title: "The screen answers: all, or just one",
+        text: "`sendAll()` reaches every phone, `sendTo(id)` a single one. Phones only talk to each other through the screen.",
+        inside: [
+          [
+            "library",
+            "`sendAll()` sends the message on each link in turn. `sendTo(id)` picks the link of that id.",
+          ],
+          ["browser", "Carries both ways on the same data channel."],
+        ],
+        steps: [
+          { at: 600, action: "screen.sendAll" },
+          { at: 2600, action: "screen.sendTo", phone: 1 },
+        ],
+        duration: 4000,
+      },
+      {
+        title: "One goes into a tunnel",
+        text: "The screen gets `remote.interrupted` with the id of 🐼. The two others play on, as if nothing had happened.",
+        inside: [
+          ["browser", "`disconnected` on one connection out of three."],
+          [
+            "library",
+            "Emits `remote.interrupted` with one id. The others get no event at all.",
+          ],
+        ],
+        steps: [
+          { at: 300, action: "network.off", phone: 1 },
+          { at: 2000, action: "message.send" },
+          { at: 3500, action: "message.send", phone: 2 },
+          { at: 6000, action: "message.send" },
+        ],
+        duration: 7200,
+        pace: 1.8,
+      },
+      {
+        title: "Back, with its score",
+        text: "The old link is dead, so 🐼 opens a new one, under the same id. That is how your app finds its score again.",
+        inside: [
+          [
+            "library",
+            "Closes the dead link and tries again. On the screen: `remote.disconnect`, then `remote.connect`, both with the id `b90d`.",
+          ],
+          ["browser", "Opens a new link for that phone only."],
+        ],
+        lesson:
+          "One screen, one link per phone: what breaks for one does not touch the others.",
+        steps: [
+          { at: 10_000, action: "network.on", phone: 1 },
+          { at: 12_800, action: "message.send", phone: 1 },
+        ],
+        duration: 14_000,
+        pace: 3.5,
       },
     ],
   },

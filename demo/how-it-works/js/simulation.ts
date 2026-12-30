@@ -24,7 +24,9 @@ export type Action =
   | "screen.open"
   | "server.off"
   | "server.on"
-  | "message.send";
+  | "message.send"
+  | "screen.sendAll"
+  | "screen.sendTo";
 
 /**
  * Where the phone is, which decides the way its messages take: the Wi-Fi of the
@@ -39,6 +41,8 @@ export type AppChoice = "send" | "ignore" | "keep";
 export interface Step {
   at: number;
   action: Action;
+  /** The seat of the phone it is about, when there are several: 0 by default. */
+  phone?: number;
 }
 
 /** Who does the work: the browser's WebRTC, PeerJS on top of it, then the library. */
@@ -95,8 +99,8 @@ export interface LogEntry {
   id: number;
   at: number;
   side: "master" | "remote" | "server" | "world";
-  /** `inside` is what the application never hears about. */
-  kind: "event" | "error" | "call" | "action" | "app" | "inside";
+  /** `inside` is what the application never hears about, `send` what it asks for. */
+  kind: "event" | "error" | "call" | "send" | "action" | "app" | "inside";
   name: string;
   detail?: string;
   layer?: Layer;
@@ -163,6 +167,8 @@ export interface Packet {
   connId: number;
   progress: number;
   lostFor: number | null;
+  /** What the screen says to the phone. Without it, a +1 for the screen. */
+  reply?: string;
 }
 
 /** A side asking a STUN server which address the Internet sees. */
@@ -214,6 +220,8 @@ export interface State {
     kept: number;
     /** When the +1 was last pressed. */
     pressedAt: number | null;
+    /** The last message of the screen. */
+    received: { text: string; at: number } | null;
   };
   packets: Packet[];
   signals: Signal[];
@@ -253,6 +261,7 @@ export const SCREEN_ID = "5c7e";
 const LAYERS: Partial<Record<LogEntry["kind"], Layer>> = {
   event: "library",
   call: "library",
+  send: "library",
   error: "peerjs",
 };
 
@@ -262,7 +271,15 @@ const ICE_STATES = {
   "remote.resumed": "ICE connected",
 } as const;
 
-const PHONE_IDS = ["7f3a", "c21e", "94bd", "e06f", "1d58"];
+/** The ids a phone takes one after the other, for each seat around the screen. */
+const PHONE_IDS = [
+  ["7f3a", "c21e", "94bd", "e06f", "1d58"],
+  ["b90d", "27ce", "f461"],
+  ["3ea8", "8d15", "a72b"],
+];
+
+/** What the screen says in the stories: to everybody, then to a single phone. */
+export const REPLIES = { sendAll: "🎉", sendTo: "🏆" };
 
 /**
  * A screen, a phone and a signaling server on a virtual clock, which only moves
@@ -288,6 +305,7 @@ export class Simulation {
       pressed: 0,
       kept: 0,
       pressedAt: null,
+      received: null,
     },
     packets: [],
     signals: [],
@@ -295,16 +313,23 @@ export class Simulation {
     log: [],
   };
 
-  #nextId = 1;
+  #nextId: number;
   #phonesOpened = 0;
   #exchanges = 0;
   #steps: Step[] = [];
 
   readonly #asksStun: boolean;
+  readonly #seat: number;
 
-  /** `asksStun`: whether the first meeting takes the time to ask a STUN server. */
-  constructor(asksStun = false) {
+  /**
+   * `asksStun`: whether the first meeting takes the time to ask a STUN server.
+   * `seat`: which phone this is, when several share a screen. Each has its own
+   * link, so each gets a simulation, and no id is the same in two of them.
+   */
+  constructor(asksStun = false, seat = 0) {
     this.#asksStun = asksStun;
+    this.#seat = seat;
+    this.#nextId = 1 + seat * 1_000_000;
   }
 
   /** A simulation whose phone has already joined, with an empty log. */
@@ -382,6 +407,9 @@ export class Simulation {
         return !server.up;
       case "message.send":
         return phone.page === "visible" && phone.everConnected;
+      case "screen.sendAll":
+      case "screen.sendTo":
+        return phone.conn !== null && screen.remotes.length > 0;
     }
   }
 
@@ -390,7 +418,7 @@ export class Simulation {
       return;
     }
     const { phone, screen, server } = this.state;
-    if (action !== "message.send") {
+    if (action !== "message.send" && !action.startsWith("screen.send")) {
       this.#log("world", "action", action);
     }
     switch (action) {
@@ -398,7 +426,7 @@ export class Simulation {
         this.state.phone = {
           ...absentPhone(phone.online, phone.network),
           page: "visible",
-          id: PHONE_IDS[this.#phonesOpened % PHONE_IDS.length]!,
+          id: this.#newPhoneId(),
         };
         this.#join("phone");
         this.#phonesOpened += 1;
@@ -457,6 +485,14 @@ export class Simulation {
       case "message.send":
         this.#press();
         break;
+      case "screen.sendAll":
+        this.#log("master", "send", "sendAll()");
+        this.#send(0, REPLIES.sendAll);
+        break;
+      case "screen.sendTo":
+        this.#log("master", "send", "sendTo()", `id: "${phone.id}"`);
+        this.#send(0, REPLIES.sendTo);
+        break;
     }
   }
 
@@ -485,22 +521,6 @@ export class Simulation {
     for (let elapsed = 0; elapsed < ms; elapsed += TICK) {
       this.#tickPackets();
     }
-  }
-
-  /**
-   * Runs until something is logged, for at most a minute, and says whether it
-   * was. What the application never hears about only counts with `inside`.
-   */
-  skipToNext(inside = false): boolean {
-    const { log } = this.state;
-    const before = log.length;
-    for (let elapsed = 0; elapsed < 60_000; elapsed += TICK) {
-      this.#tick();
-      if (log.slice(before).some(({ kind }) => inside || kind !== "inside")) {
-        return true;
-      }
-    }
-    return false;
   }
 
   #tick() {
@@ -857,7 +877,7 @@ export class Simulation {
   }
 
   #tickPackets() {
-    const { phone, screen } = this.state;
+    const { app, now, phone, screen } = this.state;
     for (const packet of this.state.packets) {
       if (packet.lostFor !== null) {
         packet.lostFor += TICK;
@@ -865,7 +885,9 @@ export class Simulation {
         packet.lostFor = 0;
       } else if (this.carries) {
         packet.progress += TICK / TIMING.message;
-        if (packet.progress >= 1) {
+        if (packet.progress >= 1 && packet.reply) {
+          app.received = { text: packet.reply, at: now };
+        } else if (packet.progress >= 1) {
           screen.count += 1;
         }
       }
@@ -1051,12 +1073,18 @@ export class Simulation {
     this.#tellApp(name);
   }
 
+  #newPhoneId(): string {
+    const ids = PHONE_IDS[this.#seat]!;
+    return ids[this.#phonesOpened % ids.length]!;
+  }
+
   #resetApp() {
     Object.assign(this.state.app, {
       away: false,
       pressed: 0,
       kept: 0,
       pressedAt: null,
+      received: null,
     });
   }
 
@@ -1111,12 +1139,13 @@ export class Simulation {
   }
 
   /** Hands a message to the connection. A negative `progress` delays it. */
-  #send(progress = 0) {
+  #send(progress = 0, reply?: string) {
     this.state.packets.push({
       id: this.#id(),
       connId: this.state.phone.conn!.connId,
       progress,
       lostFor: null,
+      reply,
     });
   }
 

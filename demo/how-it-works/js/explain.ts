@@ -9,8 +9,14 @@ export interface Explanation {
 
 const seconds = (ms: number) => `${Math.max(0, ms / 1000).toFixed(1)} s`;
 
-/** Says in plain words what is going on, and what will happen next. */
-export function explain({ phone, screen, server }: State): Explanation {
+/**
+ * Says in plain words what is going on, and what will happen next. In a crowd,
+ * it is about the phone the visitor commands.
+ */
+export function explain(
+  { phone, screen, server }: State,
+  isCrowd = false,
+): Explanation {
   const ghost = screen.remotes.find(({ id }) => id !== phone.id);
 
   if (phone.page === "absent") {
@@ -26,6 +32,13 @@ export function explain({ phone, screen, server }: State): Explanation {
         mood: "idle",
         title: "Nobody here",
         text: "Open the big screen first: it shows the QR code phones scan to join.",
+      };
+    }
+    if (isCrowd) {
+      return {
+        mood: "idle",
+        title: "One left, the others play on",
+        text: "Each phone has its own link, so nothing changed for them. Scan the code again: a new id, so a new player for the screen.",
       };
     }
     return {
