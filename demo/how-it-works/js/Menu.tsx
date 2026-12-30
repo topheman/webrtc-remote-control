@@ -1,0 +1,87 @@
+import type { Game } from "./game";
+import LevelChoice from "./LevelChoice";
+import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
+import type { Story } from "./stories";
+import { VANILLA } from "./vanilla";
+import WithCode from "./WithCode";
+
+const [FIRST_STORY, ...OTHER_STORIES] = STORIES;
+
+function StoryLinks({
+  game,
+  stories,
+  label,
+}: {
+  game: Game;
+  stories: Story[];
+  label: string;
+}) {
+  return (
+    <nav className="stories" aria-label={label}>
+      {stories.map(({ id, icon, title, question }) => (
+        <a key={id} href={`#${id}`}>
+          <span className="icon" aria-hidden="true">
+            {icon}
+          </span>
+          <b>
+            {title}
+            {game.done.has(id) && " ✓"}
+          </b>
+          <small>{question}</small>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Every story, and free play in second place so that nobody misses it. */
+export default function Menu({ game }: { game: Game }) {
+  return (
+    <main className="menu">
+      <a href="../index.html">&larr; webrtc-remote-control</a>
+      <h1>A phone, a screen, and everything that can go wrong</h1>
+      <p>Pick a story, or take over and break things yourself.</p>
+      <div className="level-choice">
+        <LevelChoice game={game} />
+        <span aria-live="polite">
+          {game.inside
+            ? "What the browser, PeerJS and the library (webrtc-remote-control) each do."
+            : "What happens, and what your code is told."}
+        </span>
+      </div>
+      <StoryLinks
+        game={game}
+        stories={[FIRST_STORY!, FREE_PLAY, ...OTHER_STORIES]}
+        label="Stories"
+      />
+      <section className="about-webrtc">
+        <h2>Curious about WebRTC itself?</h2>
+        <p>What the browser does by itself, whatever the library.</p>
+        <StoryLinks game={game} stories={WEBRTC_STORIES} label="WebRTC" />
+      </section>
+      {game.inside && (
+        <section className="vanilla" aria-labelledby="vanilla-title">
+          <h2 id="vanilla-title">And with WebRTC alone?</h2>
+          <p>What the browser fires behind each event of the library.</p>
+          <dl>
+            {VANILLA.map(({ name, text }) => (
+              <div key={name}>
+                <dt>
+                  <code>{name}</code>
+                </dt>
+                <dd>
+                  <WithCode text={text} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <p className="fine-print">
+        This is a simulation: nothing is sent anywhere. The events, their order
+        and the retry delays are those of the library. The time a browser takes
+        to notice a cut varies in real life.
+      </p>
+    </main>
+  );
+}
