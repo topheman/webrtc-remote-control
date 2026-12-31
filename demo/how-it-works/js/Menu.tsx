@@ -87,9 +87,9 @@ export default function Menu({ game }: { game: Game }) {
         </dl>
       </section>
       <p className="fine-print">
-        This is a simulation: nothing is sent anywhere. The events, their order
-        and the retry delays are those of the library. The time a browser takes
-        to notice a cut varies in real life.
+        This is a simulation: the messages are not sent anywhere. The events,
+        their order and the retry delays are those of the library. The time a
+        browser takes to notice a cut varies in real life.
       </p>
       <footer-display
         from={2022}
