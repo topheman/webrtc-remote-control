@@ -1,5 +1,6 @@
 <template>
   <div>
+    <screen-notice></screen-notice>
     <errors-display :data="errors"></errors-display>
     <qrcode-display
       width="160"
@@ -31,6 +32,7 @@ import "../../shared/js/components/qrcode-display";
 import "../../shared/js/components/counter-display";
 import "../../shared/js/components/remotes-list";
 import "../../shared/js/components/console-display";
+import "../../shared/js/components/screen-notice";
 
 import OpenRemote from "./OpenRemote.vue";
 import DirectLinkToSource from "./DirectLinkToSource.vue";

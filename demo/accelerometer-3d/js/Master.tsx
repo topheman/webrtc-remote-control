@@ -9,6 +9,7 @@ import type { WrcMasterEvents } from "@webrtc-remote-control/core/master";
 import RemotesList from "./RemotesList";
 import ErrorsDisplay from "../../shared/js/components/ErrorsDisplay";
 import QrcodeDisplay from "../../shared/js/components/QrcodeDisplay";
+import ScreenNotice from "../../shared/js/components/ScreenNotice";
 import { makeRemotePageUrl } from "../../shared/js/remote-page-url";
 import OpenRemote from "./OpenRemote";
 import DirectLinkToSourceCode from "./DirectLinkToSource";
@@ -106,6 +107,7 @@ export default function Master() {
   }, [ready]);
   return (
     <>
+      <ScreenNotice />
       <ErrorsDisplay data={errors} />
       {peerId ? <QrcodeDisplay data={makeRemotePageUrl(peerId)} /> : null}
       <OpenRemote peerId={peerId} />

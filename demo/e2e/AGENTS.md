@@ -53,7 +53,11 @@ contexts, so it is the first count the master's shared canvas has to survive. It
 twenty-four seconds, roughly doubling the suite - worth it, because the bug it covers
 reached production invisible to every other assertion here, all of which read text.
 
-`testMatch` on each project is what keeps the two suites apart. The counter demo is the one
+`demo/e2e/screen-notice.spec.ts` has a project of its own, `screen-notice`. It opens the four
+master pages as an emulated phone, which has no fine pointer, and checks the dialog that says
+the page is the screen. The other suites run as a computer, so they never see it.
+
+`testMatch` on each project is what keeps the suites apart. The counter demo is the one
 that exists in three modes, so only its specs are parameterised that way; without a
 `testMatch` every project runs every spec and the accelerometer suite, which has a single
 implementation, would run three times.

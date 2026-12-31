@@ -83,6 +83,11 @@ export default defineConfig<DemoOptions>({
       testMatch: /accelerometer\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "screen-notice",
+      testMatch: /screen-notice\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
   ],
 
   // Replaces the `start-server-and-test` chain. Playwright owns both servers,
