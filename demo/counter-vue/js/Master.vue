@@ -4,7 +4,7 @@
     <qrcode-display
       width="160"
       height="160"
-      :data="makeRemotePeerUrl(peerId)"
+      :data="makeRemotePageUrl(peerId)"
       v-if="peerId"
     ></qrcode-display>
     <OpenRemote :peerId="peerId" />
@@ -49,17 +49,7 @@ import type {
   RemoteCounter,
 } from "../../shared/js/counter.master.logic";
 import { useLogger } from "./common";
-
-function makeRemotePeerUrl(peerId: string) {
-  return `${
-    window.location.origin +
-    window.location.pathname
-      .replace(/\/$/, "")
-      .split("/")
-      .slice(0, -1)
-      .join("/")
-  }/index.html#${peerId}`;
-}
+import { makeRemotePageUrl } from "../../shared/js/remote-page-url";
 
 const { logs, logger } = useLogger();
 const peerId = ref<string | null>(null);

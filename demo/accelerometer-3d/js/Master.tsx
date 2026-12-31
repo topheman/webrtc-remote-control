@@ -9,22 +9,12 @@ import type { WrcMasterEvents } from "@webrtc-remote-control/core/master";
 import RemotesList from "./RemotesList";
 import ErrorsDisplay from "../../shared/js/components/ErrorsDisplay";
 import QrcodeDisplay from "../../shared/js/components/QrcodeDisplay";
+import { makeRemotePageUrl } from "../../shared/js/remote-page-url";
 import OpenRemote from "./OpenRemote";
 import DirectLinkToSourceCode from "./DirectLinkToSource";
 
 import { remotesListReducer } from "./master.logic";
 import type { OrientationAction, RemoteOrientation } from "./master.logic";
-
-function makeRemotePeerUrl(peerId: string) {
-  return `${
-    window.location.origin +
-    window.location.pathname
-      .replace(/\/$/, "")
-      .split("/")
-      .slice(0, -1)
-      .join("/")
-  }/index.html#${peerId}`;
-}
 
 export default function Master() {
   const [peerId, setPeerId] = useState<string | null>(null);
@@ -117,7 +107,7 @@ export default function Master() {
   return (
     <>
       <ErrorsDisplay data={errors} />
-      {peerId ? <QrcodeDisplay data={makeRemotePeerUrl(peerId)} /> : null}
+      {peerId ? <QrcodeDisplay data={makeRemotePageUrl(peerId)} /> : null}
       <OpenRemote peerId={peerId} />
       <RemotesList list={remotesList} />
       <DirectLinkToSourceCode mode="master" />
