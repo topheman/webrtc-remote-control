@@ -189,7 +189,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            'Nothing gets through on the direct link, but still `connectionState: "connected"` for a few seconds.',
+            'Nothing gets through, but still `connectionState: "connected"` for a few seconds.',
           ],
           [
             "peerjs",

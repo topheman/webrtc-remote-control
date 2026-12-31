@@ -13,6 +13,7 @@ import type { Envelope } from "./simulation";
 import Stage from "./Stage";
 import StartOver from "./StartOver";
 import Tale from "./Tale";
+import { isBubbleOpen } from "./WithCode";
 
 function Progress({ game, player }: { game: Game; player: Player }) {
   const { story, index, elapsed, beat } = player;
@@ -117,7 +118,10 @@ export default function PlayerPage({
 
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
-      if (paused || event.altKey || event.ctrlKey || event.metaKey) {
+      if (paused || isBubbleOpen() || event.defaultPrevented) {
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) {
         return;
       }
       if (event.key === "ArrowRight") {
@@ -125,6 +129,8 @@ export default function PlayerPage({
       } else if (event.key === "ArrowLeft") {
         game.goBack();
       } else if (event.key === "Escape") {
+        // Left to the browser, the key also takes Safari out of full screen.
+        event.preventDefault();
         location.hash = exit;
       }
     };

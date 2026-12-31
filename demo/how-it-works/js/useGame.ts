@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { parseAddress } from "./address";
 import { Game } from "./game";
+import { isBubbleOpen } from "./WithCode";
 
 /** Opens the story and the step in the address of the page, or the menu. */
 function followAddress(game: Game) {
@@ -9,7 +10,7 @@ function followAddress(game: Game) {
   game.open(id, place);
 }
 
-/** The game of this page: it follows the address, and its clock runs unless `paused`. */
+/** The game of this page: it follows the address, and its clock runs unless `paused` or a bubble is open. */
 export function useGame(paused: boolean): Game {
   const [game] = useState(() => {
     const created = new Game(sessionStorage);
@@ -42,7 +43,9 @@ export function useGame(paused: boolean): Game {
     let last = performance.now();
     let request = requestAnimationFrame(function frame(now) {
       // A hidden tab gets no frames: what it missed is dropped, not replayed.
-      game.advance(Math.min(Math.max(now - last, 0), 100));
+      if (!isBubbleOpen()) {
+        game.advance(Math.min(Math.max(now - last, 0), 100));
+      }
       last = now;
       request = requestAnimationFrame(frame);
     });

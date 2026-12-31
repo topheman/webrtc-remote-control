@@ -30,6 +30,11 @@ function placeBubble(bubble: HTMLElement, word: HTMLElement) {
   });
 }
 
+/** Whether a bubble is open: the story waits, and the keyboard is not for it. */
+export function isBubbleOpen(): boolean {
+  return document.querySelector("[popover]:popover-open") !== null;
+}
+
 /** `word` as code, which opens a bubble when `TERMS` explains it. */
 export function Term({ word }: { word: string }) {
   const id = useId();
@@ -69,16 +74,23 @@ export interface WithCodeProps {
   text: string;
   /** Whether the known words open a bubble, each the first time only. */
   explained?: boolean;
+  /** What is read just before: its words are not explained again. */
+  before?: string;
 }
 
 /** `text` with its `backticked` parts as code elements. */
-export default function WithCode({ text, explained = false }: WithCodeProps) {
+export default function WithCode({
+  text,
+  explained = false,
+  before = "",
+}: WithCodeProps) {
   const parts = text.split("`");
   return parts.map((part, index) => {
     if (index % 2 === 0) {
       return part;
     }
-    const isFirst = parts.indexOf(part) === index;
+    const isFirst =
+      parts.indexOf(part) === index && !before.includes(`\`${part}\``);
     return explained && isFirst ? (
       <Term key={index} word={part} />
     ) : (

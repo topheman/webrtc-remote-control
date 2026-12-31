@@ -145,11 +145,18 @@ export default function Tale({ player, titleRef }: TaleProps) {
         )}
         {rows.length > 0 && (
           <ul className="rows">
-            {rows.map(({ key, layer, text: line }) => (
+            {rows.map(({ key, layer, text: line }, index) => (
               <li key={key} data-layer={layer}>
                 <b>{LAYER_NAMES[layer]}</b>
                 <span>
-                  <WithCode text={line} />
+                  <WithCode
+                    text={line}
+                    explained
+                    before={rows
+                      .slice(0, index)
+                      .map((row) => row.text)
+                      .join(" ")}
+                  />
                 </span>
               </li>
             ))}

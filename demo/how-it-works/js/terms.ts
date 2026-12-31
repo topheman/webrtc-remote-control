@@ -13,6 +13,8 @@ const MDN = "https://developer.mozilla.org/en-US/docs/Web/API";
 const README =
   "https://github.com/topheman/webrtc-remote-control/tree/master/packages/core";
 
+const PEERJS = "https://peerjs.com/client/api/peer";
+
 /** The names of the apis found in the texts, by the way they are written. */
 export const TERMS: Readonly<Record<string, Term>> = {
   RTCPeerConnection: {
@@ -58,6 +60,21 @@ export const TERMS: Readonly<Record<string, Term>> = {
     about: "The checks on the direct link get answers.",
     link: `${MDN}/RTCPeerConnection/iceConnectionState`,
   },
+  connectionState: {
+    layer: "browser",
+    about: "The health of the whole link, as the browser sees it.",
+    link: `${MDN}/RTCPeerConnection/connectionState`,
+  },
+  'connectionState: "connected"': {
+    layer: "browser",
+    about: "For the browser, the link works. It takes seconds to notice a cut.",
+    link: `${MDN}/RTCPeerConnection/connectionState`,
+  },
+  'connectionState: "disconnected"': {
+    layer: "browser",
+    about: "The other side stopped answering. It may come back by itself.",
+    link: `${MDN}/RTCPeerConnection/connectionState`,
+  },
   'connectionState: "failed"': {
     layer: "browser",
     about: "The browser finds no way to the other side any more.",
@@ -83,6 +100,64 @@ export const TERMS: Readonly<Record<string, Term>> = {
     layer: "browser",
     about: "The storage of one tab. It survives a reload.",
     link: `${MDN}/Window/sessionStorage`,
+  },
+  iceServers: {
+    layer: "browser",
+    about:
+      "The STUN and TURN servers to use. PeerJS hands this list to the browser.",
+    link: `${MDN}/RTCPeerConnection/RTCPeerConnection`,
+  },
+  host: {
+    layer: "browser",
+    about: "An address of the device on its own network.",
+    link: `${MDN}/RTCIceCandidate/type`,
+  },
+  srflx: {
+    layer: "browser",
+    about: "The public address of the device, as a STUN server sees it.",
+    link: `${MDN}/RTCIceCandidate/type`,
+  },
+  relay: {
+    layer: "browser",
+    about: "An address on a TURN server, which passes everything on.",
+    link: `${MDN}/RTCIceCandidate/type`,
+  },
+  "new Peer()": {
+    layer: "peerjs",
+    about: "Registers the page on the signaling server, under an id.",
+    link: PEERJS,
+  },
+  'error.type: "network"': {
+    layer: "peerjs",
+    about:
+      "The signaling server is out of reach. A direct link may still work.",
+    link: PEERJS,
+  },
+  'error.type: "peer-unavailable"': {
+    layer: "peerjs",
+    about: "The signaling server knows nobody under this id.",
+    link: PEERJS,
+  },
+  isIgnorableError: {
+    layer: "library",
+    about:
+      "Says whether an error of PeerJS can be kept from the user, as nothing is broken for them.",
+    link: `${README}#skipping-the-errors-the-retry-loop-provokes`,
+  },
+  "send()": {
+    layer: "library",
+    about: "On the phone: sends a message to the screen.",
+    link: `${README}#remote`,
+  },
+  "sendTo(id)": {
+    layer: "library",
+    about: "On the screen: sends a message to one phone.",
+    link: `${README}#master`,
+  },
+  "sendAll()": {
+    layer: "library",
+    about: "On the screen: sends a message to every phone.",
+    link: `${README}#master`,
   },
   "bindConnection()": {
     layer: "library",
