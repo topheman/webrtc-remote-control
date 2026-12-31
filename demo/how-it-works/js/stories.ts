@@ -717,13 +717,16 @@ export const STORIES: Story[] = [
       },
       {
         title: "A new phone finds nobody",
-        text: "Another phone scans the code, but the server does not know the screen: `peer-unavailable`. A first connection is not retried.",
+        text: "Another phone scans the code, but the server does not know the screen: `peer-unavailable`. On a first connection, the phone then stops trying.",
         inside: [
           [
             "peerjs",
             'Sends an offer to `5c7e`. The server keeps it about 5 s, then answers `EXPIRE`: `error.type: "peer-unavailable"`.',
           ],
-          ["library", "Only retries for a phone that has already been linked."],
+          [
+            "library",
+            "Tries again while no answer comes, but this error ends a first connection: the id is wrong, or the screen is gone.",
+          ],
         ],
         steps: [
           { at: 500, action: "phone.close" },
