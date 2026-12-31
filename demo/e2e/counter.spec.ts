@@ -151,6 +151,13 @@ test("the master sees a remote's connection cut, then resumed", async ({
 }) => {
   const cut = await openRemote(freezable.context, demo.masterPage);
   const remotes = [...demo.remotes, cut];
+  const row = demo.masterPage
+    .locator("remotes-list")
+    .getByRole("listitem")
+    .filter({ hasText: cut.peerId });
+  const ping = row.getByRole("button", { name: "PING" });
+  const notAnswering = demo.masterPage.getByText("not answering");
+  await expect(ping).toBeEnabled();
 
   freezable.freeze();
   await expectLatestEvents(demo.masterPage, [
@@ -158,12 +165,17 @@ test("the master sees a remote's connection cut, then resumed", async ({
     { event: "remote.connect", payload: { id: cut.peerId } },
   ]);
   await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 0]);
+  await expect(ping).toBeDisabled();
+  await expect(row).toContainText("not answering");
+  await expect(notAnswering).toHaveCount(1);
 
   freezable.thaw();
   await expectLatestEvents(demo.masterPage, [
     { event: "remote.resumed", payload: { id: cut.peerId } },
     { event: "remote.interrupted", payload: { id: cut.peerId } },
   ]);
+  await expect(ping).toBeEnabled();
+  await expect(notAnswering).toHaveCount(0);
   await click(cut, "increment", 2);
   await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 2]);
 });

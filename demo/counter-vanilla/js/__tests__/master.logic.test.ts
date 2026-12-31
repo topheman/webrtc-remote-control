@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { counterReducer } from "../../../shared/js/counter.master.logic";
+import {
+  counterReducer,
+  markInterrupted,
+} from "../../../shared/js/counter.master.logic";
 import type { RemoteCounter } from "../../../shared/js/counter.master.logic";
 
 function makeInitialState(): RemoteCounter[] {
@@ -62,6 +65,22 @@ describe("master.logic", () => {
         { peerId: "bar", counter: 0, name: "tophe" },
         { peerId: "baz", counter: 0 },
       ]);
+    });
+  });
+
+  describe("markInterrupted", () => {
+    it("should only change the remote with the given id", () => {
+      const interrupted = markInterrupted(makeInitialState(), "bar", true);
+      expect(interrupted).toStrictEqual([
+        { peerId: "foo", counter: 0 },
+        { peerId: "bar", counter: 0, interrupted: true },
+        { peerId: "baz", counter: 0 },
+      ]);
+      expect(markInterrupted(interrupted, "bar", false)[1]).toStrictEqual({
+        peerId: "bar",
+        counter: 0,
+        interrupted: false,
+      });
     });
   });
 });

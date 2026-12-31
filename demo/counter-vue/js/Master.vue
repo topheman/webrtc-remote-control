@@ -42,6 +42,7 @@ import {
 import {
   counterReducer,
   globalCount,
+  markInterrupted,
 } from "../../shared/js/counter.master.logic";
 import type {
   CounterAction,
@@ -86,9 +87,11 @@ const onRemoteConnect: WrcMasterEvents["remote.connect"] = ({ id }) => {
 };
 const onRemoteInterrupted: WrcMasterEvents["remote.interrupted"] = ({ id }) => {
   logger.log({ event: "remote.interrupted", payload: { id } });
+  remotesList.value = markInterrupted(remotesList.value, id, true);
 };
 const onRemoteResumed: WrcMasterEvents["remote.resumed"] = ({ id }) => {
   logger.log({ event: "remote.resumed", payload: { id } });
+  remotesList.value = markInterrupted(remotesList.value, id, false);
 };
 const onRemoteDisconnect: WrcMasterEvents["remote.disconnect"] = ({ id }) => {
   logger.log({ event: "remote.disconnect", payload: { id } });

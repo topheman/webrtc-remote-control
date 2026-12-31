@@ -69,7 +69,11 @@ export async function readEvents(page: Page): Promise<DemoEvent[]> {
 
 async function readRemotesList(page: Page): Promise<unknown> {
   const serialized = await page.evaluate(() =>
-    JSON.stringify(document.querySelector("remotes-list")?.data ?? []),
+    JSON.stringify(
+      (document.querySelector("remotes-list")?.data ?? []).map(
+        ({ peerId, counter }) => ({ peerId, counter }),
+      ),
+    ),
   );
   return JSON.parse(serialized) as unknown;
 }

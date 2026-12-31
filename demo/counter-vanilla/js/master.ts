@@ -10,6 +10,7 @@ import {
 import {
   counterReducer,
   globalCount,
+  markInterrupted,
 } from "../../shared/js/counter.master.logic";
 import type {
   CounterAction,
@@ -79,9 +80,13 @@ async function init() {
   });
   wrcMaster.on("remote.interrupted", ({ id }) => {
     logger.log({ event: "remote.interrupted", payload: { id } });
+    counters = markInterrupted(counters, id, true);
+    setRemotesList(counters);
   });
   wrcMaster.on("remote.resumed", ({ id }) => {
     logger.log({ event: "remote.resumed", payload: { id } });
+    counters = markInterrupted(counters, id, false);
+    setRemotesList(counters);
   });
   wrcMaster.on("remote.disconnect", ({ id }) => {
     logger.log({ event: "remote.disconnect", payload: { id } });
