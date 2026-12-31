@@ -207,8 +207,6 @@ closes a connection changes the simulation and the texts of `js/stories.ts` too:
 compares them with core.
 
 `demo/types/` holds the ambient declarations the demo needs for things it does not import.
-`qrcode-global.d.ts` types the global `QRCode` constructor, which is loaded from a CDN
-`<script>` tag: the package is unmaintained and ships no types.
 `custom-elements-jsx.d.ts` declares the demo's web components as JSX intrinsics so
 the react pages can use them, and `device-orientation-permission.d.ts` carries the
 iOS-only `requestPermission` static that lib.dom does not describe.

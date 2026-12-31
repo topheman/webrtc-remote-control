@@ -1,28 +1,11 @@
-if (typeof QRCode === "undefined") {
-  throw new Error(
-    "Missing `QRCode` function, please include `qrcode.min.js` as script tags before from https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js",
-  );
-}
+import { renderSVG } from "uqr";
 
 class QRCodeDisplay extends HTMLElement {
   declare readonly shadowRoot: ShadowRoot;
 
   constructor() {
     super();
-    const shadow = this.attachShadow({ mode: "open" });
-    const style = document.createElement("style");
-    const run = document.createElement("div"); // wraps the qrcode that will be shown
-    run.className = "run";
-    const build = document.createElement("div"); // wraps the div where the qrcode is built
-    build.className = "build";
-    style.textContent = `
-.build {
-  display: none;
-}
-    `;
-    shadow.appendChild(style);
-    shadow.appendChild(run);
-    shadow.appendChild(build);
+    this.attachShadow({ mode: "open" });
     this.render();
   }
 
@@ -73,35 +56,26 @@ class QRCodeDisplay extends HTMLElement {
       wrapAnchor = false;
     }
     if (data) {
-      this.shadowRoot.querySelector(".build")!.innerHTML = "";
-      /* eslint-disable */
-      new QRCode(this.shadowRoot.querySelector(".build")!, {
-        text: this.getAttribute("data") as string,
-        width: parseInt(this.getAttribute("width") as string) || 200,
-        height: parseInt(this.getAttribute("height") as string) || 200,
-        colorDark: "#900000",
+      const svg = renderSVG(data, {
+        ecc: "H",
+        border: 0,
+        blackColor: "#900000",
       });
-      /* eslint-enable */
-      const img = this.shadowRoot.querySelector(
-        ".build img",
-      ) as HTMLImageElement;
-      // The library misreads the version of Android 9 and later, and then draws
-      // the canvas without ever copying it into the image.
-      const canvas = this.shadowRoot.querySelector(
-        ".build canvas",
-      ) as HTMLCanvasElement;
-      img.src = canvas.toDataURL("image/png");
+      const img = document.createElement("img");
+      img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      // The SVG has no size of its own, only a `viewBox`.
+      img.width = parseInt(this.getAttribute("width") as string) || 200;
+      img.height = parseInt(this.getAttribute("height") as string) || 200;
       img.style.display = "block";
       img.title = data;
-      this.shadowRoot.querySelector(".run")!.innerHTML = "";
       if (wrapAnchor) {
         const a = document.createElement("a");
         a.href = data;
         a.title = data;
         a.appendChild(img);
-        this.shadowRoot.querySelector(".run")!.appendChild(a);
+        this.shadowRoot.replaceChildren(a);
       } else {
-        this.shadowRoot.querySelector(".run")!.appendChild(img);
+        this.shadowRoot.replaceChildren(img);
       }
     }
   }
