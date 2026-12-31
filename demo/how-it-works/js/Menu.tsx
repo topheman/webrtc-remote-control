@@ -46,9 +46,10 @@ function StoryLinks({
   );
 }
 
-/** QR code of the page's current address, without the story, to open it on another phone. */
+/** QR code of the page's current address, without the story or `index.html`, to open it on another phone. */
 function PageQrcode() {
-  const { origin, host, pathname } = window.location;
+  const { origin, host } = window.location;
+  const pathname = window.location.pathname.replace(/index\.html$/, "");
   const url = origin + pathname;
   return (
     <div className="page-qrcode">
@@ -117,7 +118,7 @@ export default function Menu({ game }: { game: Game }) {
         from={2022}
         to={new Date().getFullYear()}
         share-text="How do web pages connect over #WebRTC, lose each other, and meet again? Short animated stories to play with"
-        share-url="https://webrtc-remote-control.vercel.app/how-it-works/index.html"
+        share-url="https://webrtc-remote-control.vercel.app/how-it-works/"
       />
     </main>
   );

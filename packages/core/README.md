@@ -8,7 +8,7 @@ Imagine you could simply control a web page opened in a browser (master) from an
 
 webrtc-remote-control lets you do that (based on [PeerJS](https://peerjs.com)) and handles the disconnections / reconnections, providing a simple API.
 
-[How it works](https://webrtc-remote-control.vercel.app/how-it-works/index.html) shows it in short animated stories you can play with: how the pages connect, lose each other and meet again.
+[How it works](https://webrtc-remote-control.vercel.app/how-it-works/) shows it in short animated stories you can play with: how the pages connect, lose each other and meet again.
 
 ## Installation
 

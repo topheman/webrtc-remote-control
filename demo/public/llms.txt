@@ -31,5 +31,5 @@ There is no such guide for the vanilla core, and deliberately so: without a fram
 ## Optional
 
 - [Running the demo](https://webrtc-remote-control.vercel.app/): the live pages, one per implementation.
-- [How it works](https://webrtc-remote-control.vercel.app/how-it-works/index.html): an interactive page for people, which simulates how a master and its remotes connect, lose each other and reconnect. The core README is the reference for the same behaviour.
+- [How it works](https://webrtc-remote-control.vercel.app/how-it-works/): an interactive page for people, which simulates how a master and its remotes connect, lose each other and reconnect. The core README is the reference for the same behaviour.
 - [CONTRIBUTING](https://github.com/topheman/webrtc-remote-control/blob/master/CONTRIBUTING.md): how to run the repository locally, including the https tunnel a real phone needs.
