@@ -23,6 +23,7 @@ export default defineConfig({
         counterReact: entry("./counter-react/index.html"),
         counterVue: entry("./counter-vue/index.html"),
         "accelerometer-3d": entry("./accelerometer-3d/index.html"),
+        howItWorks: entry("./how-it-works/index.html"),
       },
     },
   },

@@ -198,6 +198,14 @@ handlers never fire; the remote page presses its phone to send a PING, so that i
 hypothetical. Both `Phone3D` and `PhonesCanvas` stay behind the `lazy()` boundary the page
 already had, which is what keeps three out of a master with no remotes connected.
 
+`demo/how-it-works/` explains the library in animated stories, and opens no connection: the
+two pages, PeerJS and the signaling server are simulated on a virtual clock by
+`js/simulation.ts`. It takes `reconnectDelay` and the event names from core, but the rest of
+core's behaviour is written there a second time, such as the 2 seconds a remote waits once its
+page is shown again. So a pull request that changes when core emits an event, retries or
+closes a connection changes the simulation and the texts of `js/stories.ts` too: no test
+compares them with core.
+
 `demo/types/` holds the ambient declarations the demo needs for things it does not import.
 `qrcode-global.d.ts` types the global `QRCode` constructor, which is loaded from a CDN
 `<script>` tag: the package is unmaintained and ships no types.

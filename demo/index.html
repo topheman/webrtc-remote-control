@@ -152,6 +152,44 @@
       .demo-card.featured:focus-visible {
         background-color: #a80000;
       }
+      .how-card {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px 24px;
+        height: auto;
+        margin-top: 12px;
+        background-color: #fff5f5;
+      }
+      .how-scene {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        font-size: 44px;
+        line-height: 1;
+      }
+      .how-link {
+        width: 48px;
+        border-top: 4px solid #900000;
+      }
+      .how-text {
+        flex: 1;
+        line-height: 140%;
+      }
+      .how-text strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 115%;
+      }
+      .how-cta {
+        flex: none;
+        padding: 10px 16px;
+        border-radius: 6px;
+        background-color: #900000;
+        color: #fff;
+        font-weight: bold;
+        text-align: center;
+      }
       .showcase {
         margin-top: 40px;
       }
@@ -196,6 +234,13 @@
         text-decoration: underline;
       }
       @media (max-width: 768px) {
+        .how-card {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .how-scene {
+          justify-content: center;
+        }
         .showcase-card {
           flex-direction: column;
           align-items: stretch;
@@ -238,6 +283,20 @@
         be more productive at making <strong>WebRTC</strong> data channels based
         apps, with implementations for VanillaJS, React and Vue.
       </p>
+      <h2 class="section-title">See how it works</h2>
+      <a class="demo-card how-card" href="./how-it-works/index.html">
+        <span class="how-scene" aria-hidden="true">
+          <span>💻</span>
+          <span class="how-link"></span>
+          <span>📱</span>
+        </span>
+        <span class="how-text">
+          <strong>Short animated stories, no phone needed</strong>
+          Lock the phone, cut the network, unplug the server, and watch how the
+          two pages find each other again.
+        </span>
+        <span class="how-cta">Play with the connection &rarr;</span>
+      </a>
       <h2 class="section-title">Try the demos</h2>
       <p class="section-lead">
         Open a demo on your computer, then scan its QR code with your phone to
