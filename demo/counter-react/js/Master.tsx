@@ -24,17 +24,7 @@ import type {
   RemoteCounter,
 } from "../../shared/js/counter.master.logic";
 import { useLogger } from "../../shared/js/react-common";
-
-function makeRemotePeerUrl(peerId: string) {
-  return `${
-    window.location.origin +
-    window.location.pathname
-      .replace(/\/$/, "")
-      .split("/")
-      .slice(0, -1)
-      .join("/")
-  }/index.html#${peerId}`;
-}
+import { makeRemotePageUrl } from "../../shared/js/remote-page-url";
 
 export default function Master() {
   const { logs, logger } = useLogger();
@@ -133,7 +123,7 @@ export default function Master() {
   return (
     <>
       <ErrorsDisplay data={errors} />
-      {peerId ? <QrcodeDisplay data={makeRemotePeerUrl(peerId)} /> : null}
+      {peerId ? <QrcodeDisplay data={makeRemotePageUrl(peerId)} /> : null}
       <OpenRemote peerId={peerId} />
       <p>
         Global counter: <CounterDisplay count={globalCount(remotesList)} />
