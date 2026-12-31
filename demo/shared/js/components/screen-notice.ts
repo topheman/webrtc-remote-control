@@ -107,7 +107,11 @@ button.main {
         await navigator.share({ title: document.title, url });
         return;
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
+        // The visitor closed the sheet, or tapped again while it was open.
+        if (
+          error instanceof DOMException &&
+          ["AbortError", "InvalidStateError"].includes(error.name)
+        ) {
           return;
         }
       }
