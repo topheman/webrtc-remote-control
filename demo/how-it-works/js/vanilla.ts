@@ -20,17 +20,17 @@ export const VANILLA: {
   {
     name: "remote.interrupted",
     natives: ["ICE disconnected"],
-    text: "`iceconnectionstatechange`, with `iceConnectionState` at `disconnected`.",
+    text: '`iceconnectionstatechange`, with `iceConnectionState: "disconnected"`.',
   },
   {
     name: "remote.resumed",
     natives: ["ICE connected"],
-    text: "`iceconnectionstatechange`, back to `connected`.",
+    text: '`iceconnectionstatechange`, back to `iceConnectionState: "connected"`.',
   },
   {
     name: "remote.disconnect",
     natives: ["RTCDataChannel close", "connection failed", "library only"],
-    text: "`close` on the `RTCDataChannel`, or `connectionState` at `failed`. Or nothing at all: the library also closes a link that stays silent after a long sleep, or that a newer one replaces.",
+    text: '`close` on the `RTCDataChannel`, or `connectionState: "failed"`. Or nothing at all: the library also closes a link that stays silent after a long sleep, or that a newer one replaces.',
   },
   {
     name: "remote.reconnecting",

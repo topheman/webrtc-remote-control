@@ -161,11 +161,55 @@ fieldset {
   border-top: 1px solid var(--line);
 }
 .vanilla dt {
-  color: var(--brand);
   font-weight: bold;
 }
 .vanilla dd {
   margin: 0;
+}
+.term {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.term code {
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 3px;
+}
+.term:hover code {
+  text-decoration-style: solid;
+}
+.bubble-term {
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--layer);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: normal;
+  line-height: 1.4;
+  box-shadow: 0 6px 20px rgb(43 32 36 / 18%);
+}
+.bubble-term b {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--layer);
+  color: #fff;
+  font-size: 12.5px;
+}
+.bubble-term span {
+  display: block;
+  margin: 8px 0 4px;
+}
+.bubble-term a {
+  color: inherit;
 }
 
 /* The player is exactly as tall as the window: nothing to scroll. */
@@ -1001,7 +1045,7 @@ button.plus {
   line-height: 20px;
   text-align: center;
 }
-.rows code {
+:is(.rows, .vanilla) code {
   background: color-mix(in srgb, var(--layer) 11%, #fff);
   color: color-mix(in srgb, var(--layer) 85%, #000);
 }

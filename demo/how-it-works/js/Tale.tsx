@@ -4,13 +4,7 @@ import { explain, explainApp, explainInside } from "./explain";
 import type { Player, Told } from "./player";
 import { PLAYERS } from "./scene";
 import type { Layer, LogEntry } from "./simulation";
-import WithCode from "./WithCode";
-
-const LAYER_NAMES: Record<Layer, string> = {
-  browser: "Browser",
-  peerjs: "PeerJS",
-  library: "Library",
-};
+import WithCode, { LAYER_NAMES } from "./WithCode";
 
 const SIDES: Partial<Record<LogEntry["side"], string>> = {
   master: "🖥️",

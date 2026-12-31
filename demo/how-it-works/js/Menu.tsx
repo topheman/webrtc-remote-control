@@ -3,7 +3,7 @@ import LevelChoice from "./LevelChoice";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
 import type { Story } from "./stories";
 import { VANILLA } from "./vanilla";
-import WithCode from "./WithCode";
+import WithCode, { Term } from "./WithCode";
 
 const [FIRST_STORY, ...OTHER_STORIES] = STORIES;
 
@@ -67,10 +67,10 @@ export default function Menu({ game }: { game: Game }) {
             {VANILLA.map(({ name, text }) => (
               <div key={name}>
                 <dt>
-                  <code>{name}</code>
+                  <Term word={name} />
                 </dt>
                 <dd>
-                  <WithCode text={text} />
+                  <WithCode text={text} explained />
                 </dd>
               </div>
             ))}
