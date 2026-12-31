@@ -7,10 +7,11 @@ import WithCode, { Term } from "./WithCode";
 
 const [FIRST_STORY, ...OTHER_STORIES] = STORIES;
 
-/** Tag of the cards to begin with, by story id. */
+/** Tag of the cards that stand out, by story id. */
 const TAGS = new Map([
   [FIRST_STORY!.id, "Start here"],
   [FREE_PLAY.id, "Free play"],
+  [WEBRTC_STORIES[0]!.id, "Deep dive"],
 ]);
 
 function StoryLinks({
