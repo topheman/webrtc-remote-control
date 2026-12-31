@@ -4,8 +4,8 @@ Paths and commands below are relative to the repo root.
 
 End-to-end tests are Playwright, in `demo/e2e`, configured by `demo/playwright.config.ts`.
 `demo/e2e/fixtures.ts` holds the `demo` fixture, which opens the master page and connects
-three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the ten
-scenarios. The three that cut a connection use the `freezable` fixture: a second Chromium
+three remotes, and the assertion helpers; `demo/e2e/counter.spec.ts` holds the eleven
+scenarios. The four that cut a connection use the `freezable` fixture: a second Chromium
 whose processes get `SIGSTOP`, then `SIGCONT`, so its peers go silent without closing
 anything. CDP's network emulation (`offline`, `packetLoss`) was tried first and does not
 cut an open data channel. Each cut costs the six to eight seconds Chromium takes to report
