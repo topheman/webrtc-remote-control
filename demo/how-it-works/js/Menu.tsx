@@ -1,3 +1,4 @@
+import "../../shared/js/components/footer-display";
 import type { Game } from "./game";
 import LevelChoice from "./LevelChoice";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
@@ -90,6 +91,12 @@ export default function Menu({ game }: { game: Game }) {
         and the retry delays are those of the library. The time a browser takes
         to notice a cut varies in real life.
       </p>
+      <footer-display
+        from={2022}
+        to={new Date().getFullYear()}
+        share-text="How do web pages connect over #WebRTC, lose each other, and meet again? Short animated stories to play with"
+        share-url="https://webrtc-remote-control.vercel.app/how-it-works/index.html"
+      />
     </main>
   );
 }

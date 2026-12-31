@@ -71,7 +71,12 @@ declare module "react" {
       >;
       "footer-display": CustomElementProps<
         HTMLElementTagNameMap["footer-display"],
-        { from?: number | string; to?: number | string }
+        {
+          from?: number | string;
+          to?: number | string;
+          "share-text"?: string;
+          "share-url"?: string;
+        }
       >;
       "qrcode-display": CustomElementProps<
         HTMLElementTagNameMap["qrcode-display"],

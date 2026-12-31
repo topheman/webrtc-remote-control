@@ -1,5 +1,6 @@
 import "./twitter-button";
 
+/** Footer of every page: the author, and a post button about the library unless `share-text` and `share-url` say otherwise. */
 class FooterDisplay extends HTMLElement {
   declare readonly shadowRoot: ShadowRoot;
 
@@ -27,7 +28,7 @@ a {
   }
 
   static get observedAttributes() {
-    return ["from", "to"];
+    return ["from", "to", "share-text", "share-url"];
   }
 
   attributeChangedCallback(
@@ -49,9 +50,20 @@ a {
     ©${fromTo} - <a href="http://labs.topheman.com/">labs.topheman.com</a> - Christophe Rosset
 </p>
 <p>
-    <twitter-button text="A wrapper around #PeerJS to make #WebRTC datachannels easy" url="https://github.com/topheman/webrtc-remote-control" via="topheman"></twitter-button>
+    <twitter-button via="topheman"></twitter-button>
 </p>
     `;
+    const button = this.shadowRoot.querySelector("twitter-button")!;
+    button.setAttribute(
+      "text",
+      this.getAttribute("share-text") ??
+        "A wrapper around #PeerJS to make #WebRTC datachannels easy",
+    );
+    button.setAttribute(
+      "url",
+      this.getAttribute("share-url") ??
+        "https://github.com/topheman/webrtc-remote-control",
+    );
   }
 }
 
