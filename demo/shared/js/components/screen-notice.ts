@@ -1,24 +1,4 @@
-/** Set for the tab once the visitor chose to use the device as the screen, in any demo. */
-const STORAGE_KEY = "webrtc-remote-control-screen-notice-closed";
-
-// Storage can be blocked: the notice then comes back on each load.
-function wasClosed() {
-  try {
-    return sessionStorage.getItem(STORAGE_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function rememberClosed() {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, "true");
-  } catch {
-    // Nothing to do.
-  }
-}
-
-/** Dialog of the master pages, open on a device without a mouse or trackpad: the page is the screen, and its remote is another device. */
+/** Dialog of the master pages, open on each load on a device without a mouse or trackpad: the page is the screen, and its remote is another device. */
 class ScreenNotice extends HTMLElement {
   declare readonly shadowRoot: ShadowRoot;
 
@@ -101,13 +81,9 @@ button.main {
 </dialog>
     `;
     const dialog = shadow.querySelector("dialog")!;
-    // Escape and Android's back gesture close it too.
-    dialog.addEventListener("close", rememberClosed);
-    shadow.querySelector(".main")!.addEventListener("click", () => {
-      // `close` fires later, and a reload can come first.
-      rememberClosed();
-      dialog.close();
-    });
+    shadow
+      .querySelector(".main")!
+      .addEventListener("click", () => dialog.close());
     const send = shadow.querySelector(".send")!;
     if (!("share" in navigator)) {
       send.textContent = "Copy the link";
@@ -116,7 +92,7 @@ button.main {
   }
 
   connectedCallback() {
-    if (!matchMedia("(any-pointer: fine)").matches && !wasClosed()) {
+    if (!matchMedia("(any-pointer: fine)").matches) {
       this.shadowRoot.querySelector("dialog")!.showModal();
     }
   }

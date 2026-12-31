@@ -21,7 +21,7 @@ test.describe("on a phone", () => {
   test.use(phone);
 
   for (const path of MASTER_PAGES) {
-    test(`${path} says it is the screen, once per tab`, async ({
+    test(`${path} says it is the screen on each load`, async ({
       context,
       page,
     }) => {
@@ -32,10 +32,6 @@ test.describe("on a phone", () => {
         .click();
       await expect(notice(page)).toBeHidden();
 
-      await page.reload();
-      await expectRendered(page);
-      await expect(notice(page)).toBeHidden();
-
       const link = page.getByRole("link", { name: "click here" });
       await expect(link).toHaveAttribute("href", /#.+/);
       const remote = await context.newPage();
@@ -44,6 +40,9 @@ test.describe("on a phone", () => {
       );
       await expectRendered(remote);
       await expect(notice(remote)).toBeHidden();
+
+      await page.reload();
+      await expect(notice(page)).toBeVisible();
     });
   }
 
