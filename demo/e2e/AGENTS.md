@@ -30,8 +30,8 @@ so the page gets `ID-TAKEN` the way it does when the server has not yet seen the
 close. It runs in the react and vue modes and skips vanilla, which has no provider to retry.
 
 `demo/e2e/qrcode.spec.ts` has its own project, `qrcode`. It opens every page that shows a QR
-code as an emulated Android phone, where `qrcodejs` draws its canvas but leaves its image
-empty, and reads the pixels of the image.
+code as an emulated Android phone and reads the pixels of the image: a library that misread the
+Android user agent once left that image empty, on Android only.
 
 The accelerometer demo has a suite of its own, `demo/e2e/accelerometer.spec.ts`, on
 `demo/e2e/accelerometer.fixtures.ts`. It needs a separate fixture because that page shares
