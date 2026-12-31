@@ -2,7 +2,7 @@
   --brand: #900000;
   --ink: #2b2024;
   --soft: #6f6166;
-  --paper: #fffaf5;
+  --paper: #fff;
   --card: #fff;
   --line: #eadfd8;
   --good: #16803c;
@@ -268,8 +268,7 @@ fieldset {
   overflow: hidden;
   border: 1.5px solid var(--line);
   border-radius: 18px;
-  background: radial-gradient(circle at 1px 1px, #eaded6 1px, transparent 0) 0 0
-    / 22px 22px var(--card);
+  background: var(--card);
 }
 .links {
   position: absolute;
