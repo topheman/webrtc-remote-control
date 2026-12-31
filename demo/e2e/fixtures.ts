@@ -69,7 +69,11 @@ export async function readEvents(page: Page): Promise<DemoEvent[]> {
 
 async function readRemotesList(page: Page): Promise<unknown> {
   const serialized = await page.evaluate(() =>
-    JSON.stringify(document.querySelector("remotes-list")?.data ?? []),
+    JSON.stringify(
+      (document.querySelector("remotes-list")?.data ?? []).map(
+        ({ peerId, counter }) => ({ peerId, counter }),
+      ),
+    ),
   );
   return JSON.parse(serialized) as unknown;
 }
@@ -266,6 +270,48 @@ export async function routeSignaling(
     expect(cut.length).toBeGreaterThan(0);
     await Promise.all(cut.map((socket) => socket.close()));
   };
+}
+
+/** What the signaling server answers instead of `OPEN` when it refuses an id. */
+const REFUSALS = new Set(["ID-TAKEN", "INVALID-KEY", "ERROR"]);
+
+/**
+ * Registers `id` on the local signaling server from Node, the way a page whose
+ * socket the server has not seen close yet does. Rejects with the server's
+ * answer when the id is still taken.
+ */
+function hold(id: string): Promise<WebSocket> {
+  const socket = new WebSocket(
+    `ws://localhost:9000/myapp/peerjs?key=peerjs&id=${id}&token=holder`,
+  );
+  return new Promise((resolve, reject) => {
+    // Offers the remotes send to the id arrive here too, even before `OPEN`.
+    socket.addEventListener("message", (event) => {
+      const { type } = JSON.parse(String(event.data)) as { type: string };
+      if (type === "OPEN") {
+        resolve(socket);
+      } else if (REFUSALS.has(type)) {
+        socket.close();
+        reject(new Error(type));
+      }
+    });
+    socket.addEventListener("error", () => reject(new Error("socket error")));
+  });
+}
+
+/** Takes `id` as soon as the page that held it has left the server. */
+export async function holdOnceFree(id: string): Promise<WebSocket> {
+  let holder: WebSocket | undefined;
+  await expect
+    .poll(async () => {
+      holder = await hold(id).catch(() => undefined);
+      return holder !== undefined;
+    })
+    .toBe(true);
+  if (!holder) {
+    throw new Error(`could not hold ${id}`);
+  }
+  return holder;
 }
 
 /** Makes the page believe it is hidden or shown, without suspending it. */

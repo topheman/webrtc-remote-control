@@ -37,6 +37,10 @@ li::before {
   vertical-align: bottom;
   cursor: pointer;
 }
+.ping-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 .ping-button::after {
   content: " 🔔"
 }
@@ -87,7 +91,9 @@ counter-display {
             remote.name ? ` ${div.innerHTML}` : ""
           } <button class="ping-button ping-one" data-id="${
             remote.peerId
-          }">PING</button></li>`;
+          }"${remote.interrupted ? " disabled" : ""}>PING</button>${
+            remote.interrupted ? " 💤 not answering" : ""
+          }</li>`;
         })
         .join("")}</ul>`;
     }

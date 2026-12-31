@@ -5,6 +5,7 @@ import {
   expectLatestEventsUnordered,
   expectRemoteCounters,
   expectRemoteCountersUnordered,
+  holdOnceFree,
   openMaster,
   openRemote,
   readErrors,
@@ -32,6 +33,14 @@ async function click(
   for (let i = 0; i < times; i += 1) {
     await control.click();
   }
+}
+
+/** The line of a remote in the master's list. */
+function remoteRow(masterPage: Page, { peerId }: RemotePeer) {
+  return masterPage
+    .locator("remotes-list")
+    .getByRole("listitem")
+    .filter({ hasText: peerId });
 }
 
 /**
@@ -151,6 +160,10 @@ test("the master sees a remote's connection cut, then resumed", async ({
 }) => {
   const cut = await openRemote(freezable.context, demo.masterPage);
   const remotes = [...demo.remotes, cut];
+  const row = remoteRow(demo.masterPage, cut);
+  const ping = row.getByRole("button", { name: "PING" });
+  const notAnswering = demo.masterPage.getByText("not answering");
+  await expect(ping).toBeEnabled();
 
   freezable.freeze();
   await expectLatestEvents(demo.masterPage, [
@@ -158,14 +171,51 @@ test("the master sees a remote's connection cut, then resumed", async ({
     { event: "remote.connect", payload: { id: cut.peerId } },
   ]);
   await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 0]);
+  await expect(ping).toBeDisabled();
+  await expect(row).toContainText("PING 💤 not answering");
+  await expect(notAnswering).toHaveCount(1);
 
   freezable.thaw();
   await expectLatestEvents(demo.masterPage, [
     { event: "remote.resumed", payload: { id: cut.peerId } },
     { event: "remote.interrupted", payload: { id: cut.peerId } },
   ]);
+  await expect(ping).toBeEnabled();
+  await expect(notAnswering).toHaveCount(0);
   await click(cut, "increment", 2);
   await expectRemoteCounters(demo.masterPage, remotes, [0, 0, 0, 2]);
+});
+
+test("a remote back on a new connection is no longer shown as interrupted", async ({
+  context,
+  demoMode,
+  freezable,
+}) => {
+  const { masterPage } = await openMaster(context, demoMode);
+  const cutSignaling = await routeSignaling(freezable.context);
+  const cut = await openRemote(freezable.context, masterPage);
+  const row = remoteRow(masterPage, cut);
+
+  // Frees the id for the page that comes back. Frozen before the server saw the
+  // socket close, the old page would keep it.
+  await cutSignaling();
+  (await holdOnceFree(cut.peerId)).close();
+  freezable.freeze();
+  await expect(row).toContainText("not answering");
+
+  const page = await context.newPage();
+  await page.addInitScript(([key, id]) => sessionStorage.setItem(key, id), [
+    `webrtc-remote-control-peer-id-${demoMode}`,
+    cut.peerId,
+  ] as const);
+  await page.goto(cut.page.url());
+  await expectLatestEventSequence(masterPage, [
+    "remote.connect",
+    "remote.disconnect",
+    "remote.interrupted",
+  ]);
+  await expect(row.getByRole("button", { name: "PING" })).toBeEnabled();
+  await expect(row).not.toContainText("not answering");
 });
 
 test("a remote sees its connection to the master cut, then resumed", async ({

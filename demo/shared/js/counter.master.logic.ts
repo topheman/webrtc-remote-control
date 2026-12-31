@@ -6,6 +6,8 @@ export interface RemoteCounter {
   peerId: string;
   counter: number;
   name?: string;
+  /** The remote stopped answering, but its connection may still recover. */
+  interrupted?: boolean;
 }
 
 /** The messages a remote sends to the master in the counter demos. */
@@ -48,6 +50,17 @@ export function counterReducer(
     }
     return acc;
   }, []);
+}
+
+/** Returns the counters with the `interrupted` flag of one remote updated. */
+export function markInterrupted(
+  counters: RemoteCounter[],
+  id: string,
+  interrupted: boolean,
+): RemoteCounter[] {
+  return counters.map((remote) =>
+    remote.peerId === id ? { ...remote, interrupted } : remote,
+  );
 }
 
 export function globalCount(counters: RemoteCounter[]): number {
