@@ -86,9 +86,20 @@ button.main {
 .stories a:hover {
   border-color: var(--brand);
 }
-.menu > .stories a:nth-child(-n + 2) {
-  border-color: var(--brand);
-  background: #fff0ec;
+.stories .card-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+}
+.stories .tag {
+  padding: 1px 8px;
+  border-radius: 20px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
 }
 .stories .icon {
   grid-row: span 2;

@@ -7,6 +7,12 @@ import WithCode, { Term } from "./WithCode";
 
 const [FIRST_STORY, ...OTHER_STORIES] = STORIES;
 
+/** Tag of the cards to begin with, by story id. */
+const TAGS = new Map([
+  [FIRST_STORY!.id, "Start here"],
+  [FREE_PLAY.id, "Free play"],
+]);
+
 function StoryLinks({
   game,
   stories,
@@ -23,10 +29,13 @@ function StoryLinks({
           <span className="icon" aria-hidden="true">
             {icon}
           </span>
-          <b>
-            {title}
-            {game.done.has(id) && " ✓"}
-          </b>
+          <span className="card-title">
+            <b>
+              {title}
+              {game.done.has(id) && " ✓"}
+            </b>
+            {TAGS.has(id) && <span className="tag">{TAGS.get(id)}</span>}
+          </span>
           <small>{question}</small>
         </a>
       ))}
