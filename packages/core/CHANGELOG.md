@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.8.3
+
+### Patch Changes
+
+- [#124](https://github.com/topheman/webrtc-remote-control/pull/124) [`ff2f07c`](https://github.com/topheman/webrtc-remote-control/commit/ff2f07cf630382c67959ecd8c0ded0540f02ec82) Thanks [@topheman](https://github.com/topheman)! - Link the README to the new "How it works" page, which shows how the pages connect, lose each other and meet again.
+
 ## 0.8.2
 
 ### Patch Changes
