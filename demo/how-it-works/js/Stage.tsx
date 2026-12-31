@@ -349,7 +349,7 @@ export default function Stage({
       )}
       {isUnanswered(state) && !relayed && !trial && (
         <span className="link-label" data-unanswered>
-          no answer
+          💤&nbsp;not answering
         </span>
       )}
 

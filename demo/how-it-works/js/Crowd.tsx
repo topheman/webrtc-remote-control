@@ -276,7 +276,7 @@ export default function Crowd({
               data-unanswered
               style={at(seatMessagePosition(seat, 0.6, false))}
             >
-              no answer
+              💤&nbsp;not answering
             </span>
           ) : null,
         )}
