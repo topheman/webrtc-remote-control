@@ -74,6 +74,12 @@ button.main {
     font-size: 120%;
   }
 }
+/* Leaves room for the icons, which network.css spaces out below this width. */
+@media (max-width: 369px) {
+  .site-header .title {
+    max-width: calc(100% - 110px);
+  }
+}
 
 .menu {
   max-width: 960px;
