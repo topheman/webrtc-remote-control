@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
-import { formatAddress } from "./address";
+import { formatAddress, formatTakenOver } from "./address";
 import Controls from "./Controls";
 import Crowd from "./Crowd";
 import { openEnvelope } from "./envelopes";
@@ -12,7 +12,6 @@ import type { Player } from "./player";
 import type { Envelope } from "./simulation";
 import Stage from "./Stage";
 import StartOver from "./StartOver";
-import { FREE_PLAY } from "./stories";
 import Tale from "./Tale";
 
 function Progress({ game, player }: { game: Game; player: Player }) {
@@ -93,7 +92,7 @@ export default function PlayerPage({
   const ready = done && !game.auto;
 
   const takeOver = () => {
-    history.pushState(null, "", formatAddress(FREE_PLAY.id));
+    history.pushState(null, "", formatTakenOver(story.id));
     game.takeOver();
   };
 
@@ -200,7 +199,7 @@ export default function PlayerPage({
         <Controls
           game={game}
           player={player}
-          onRestart={() => game.show(FREE_PLAY)}
+          onRestart={() => game.startOver()}
         />
       ) : (
         <footer className="steps">

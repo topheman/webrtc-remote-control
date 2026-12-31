@@ -144,6 +144,9 @@ export const TIMING = {
 
 const TICK = 50;
 
+/** What the application on the screen sends, as it is written in its code. */
+const payloadOf = (emoji: string) => `{ emoji: "${emoji}" }`;
+
 /** How many better ways fail before the one that a network allows. */
 export const failedWays = (network: Network): number =>
   ["wifi", "mobile", "blocked"].indexOf(network);
@@ -190,6 +193,8 @@ export interface State {
     joiningFor: number;
     remotes: RemoteEntry[];
     count: number;
+    /** The id the application keeps that count under. */
+    countOf: string | null;
   };
   phone: {
     page: "absent" | "loading" | "visible" | "locked";
@@ -218,6 +223,8 @@ export interface State {
     /** Messages pressed during the current or last absence. */
     pressed: number;
     kept: number;
+    /** Whether this tab replaces a closed one, and has not sent anything yet. */
+    isNewTab: boolean;
     /** When the +1 was last pressed. */
     pressedAt: number | null;
     /** The last message of the screen. */
@@ -278,7 +285,7 @@ const PHONE_IDS = [
   ["3ea8", "8d15", "a72b"],
 ];
 
-/** What the screen says in the stories: to everybody, then to a single phone. */
+/** What the screen says: to everybody, then to a single phone. */
 export const REPLIES = { sendAll: "🎉", sendTo: "🏆" };
 
 /**
@@ -297,6 +304,7 @@ export class Simulation {
       joiningFor: 0,
       remotes: [],
       count: 0,
+      countOf: null,
     },
     phone: absentPhone(true, "wifi"),
     app: {
@@ -304,6 +312,7 @@ export class Simulation {
       away: false,
       pressed: 0,
       kept: 0,
+      isNewTab: false,
       pressedAt: null,
       received: null,
     },
@@ -409,7 +418,7 @@ export class Simulation {
         return phone.page === "visible" && phone.everConnected;
       case "screen.sendAll":
       case "screen.sendTo":
-        return phone.conn !== null && screen.remotes.length > 0;
+        return screen.remotes.length > 0;
     }
   }
 
@@ -429,8 +438,9 @@ export class Simulation {
           id: this.#newPhoneId(),
         };
         this.#join("phone");
-        this.#phonesOpened += 1;
         this.#resetApp();
+        this.state.app.isNewTab = this.#phonesOpened > 0;
+        this.#phonesOpened += 1;
         break;
       case "phone.close":
         this.#leavePhone();
@@ -486,13 +496,25 @@ export class Simulation {
         this.#press();
         break;
       case "screen.sendAll":
-        this.#log("master", "send", "sendAll()");
-        this.#send(0, REPLIES.sendAll);
+        this.#log("master", "send", "sendAll()", payloadOf(REPLIES.sendAll));
+        screen.remotes.forEach(({ connId }) =>
+          this.#send(0, REPLIES.sendAll, connId),
+        );
         break;
-      case "screen.sendTo":
-        this.#log("master", "send", "sendTo()", `id: "${phone.id}"`);
-        this.#send(0, REPLIES.sendTo);
+      case "screen.sendTo": {
+        // The phone may have left without the screen knowing it yet.
+        const { id, connId } =
+          screen.remotes.find((entry) => entry.id === phone.id) ??
+          screen.remotes[0]!;
+        this.#log(
+          "master",
+          "send",
+          "sendTo()",
+          `"${id}", ${payloadOf(REPLIES.sendTo)}`,
+        );
+        this.#send(0, REPLIES.sendTo, connId);
         break;
+      }
     }
   }
 
@@ -1019,6 +1041,10 @@ export class Simulation {
       detail: "the data channel is open, the server is no longer needed",
     });
     screen.remotes.push({ ...newSide(connId), id: phone.id });
+    if (screen.countOf !== phone.id) {
+      screen.countOf = phone.id;
+      screen.count = 0;
+    }
     const native = "RTCDataChannel open";
     this.#masterEvent("remote.connect", phone.id, native);
     if (phone.everConnected) {
@@ -1083,6 +1109,7 @@ export class Simulation {
       away: false,
       pressed: 0,
       kept: 0,
+      isNewTab: false,
       pressedAt: null,
       received: null,
     });
@@ -1101,7 +1128,7 @@ export class Simulation {
       if (app.kept > 0) {
         this.#log("remote", "app", `sends the ${app.kept} it had kept`);
         for (let index = 0; index < app.kept; index += 1) {
-          this.#send(index * -0.25);
+          this.#sendPress(index * -0.25);
         }
         app.kept = 0;
       }
@@ -1112,8 +1139,9 @@ export class Simulation {
   #press() {
     const { app, now } = this.state;
     app.pressedAt = now;
+    app.isNewTab = false;
     if (!app.away) {
-      this.#send();
+      this.#sendPress();
       return;
     }
     app.pressed += 1;
@@ -1121,8 +1149,8 @@ export class Simulation {
       app.kept += 1;
       this.#log("remote", "app", "keeps a +1 for later");
     } else if (app.choice === "send" && this.state.phone.conn) {
+      this.#sendPress();
       this.#log("remote", "app", "sends a +1, without any error");
-      this.#send();
     } else {
       this.#log(
         "remote",
@@ -1138,11 +1166,19 @@ export class Simulation {
     }
   }
 
+  /** Sends a +1 the way the application does, with the `send()` of the library. */
+  #sendPress(progress = 0) {
+    this.#inside("remote", "library", "send()", {
+      detail: '{ type: "increment" }',
+    });
+    this.#send(progress);
+  }
+
   /** Hands a message to the connection. A negative `progress` delays it. */
-  #send(progress = 0, reply?: string) {
+  #send(progress = 0, reply?: string, connId = this.state.phone.conn!.connId) {
     this.state.packets.push({
       id: this.#id(),
-      connId: this.state.phone.conn!.connId,
+      connId,
       progress,
       lostFor: null,
       reply,

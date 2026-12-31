@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { explain } from "./explain";
 import { Player } from "./player";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
 
@@ -377,14 +378,86 @@ describe("several phones", () => {
     expect(screens).toEqual(["loading", "loading", "loading"]);
   });
 
-  it("starts the score of a new phone from nothing", () => {
+  it("lets the visitor answer a single phone, a silent one later", () => {
     const player = crowdAt(5);
-    const [, panda, frog] = scores(player);
+    const received = () =>
+      player.simulations.map(({ state }) => state.app.received?.text);
+    player.takeOver();
+    player.act("network.off");
+    player.act("screen.sendTo", 0);
+    player.act("screen.sendTo", 2);
+    player.advance(1000);
+    expect(received()).toEqual(["🎉", "🏆", "🏆"]);
+    player.act("network.on");
+    player.advance(1000);
+    expect(received()).toEqual(["🏆", "🏆", "🏆"]);
+  });
+
+  it("keeps what was told when the screen sends a message", () => {
+    const player = crowdAt(5);
+    player.takeOver();
+    player.act("phone.close");
+    player.advance(1000);
+    player.act("screen.sendAll");
+    expect(onScreen(player)).toEqual([
+      "remote.disconnect 0",
+      "sendAll() undefined",
+    ]);
+  });
+
+  it("still sends to all once the first phone has left", () => {
+    const player = crowdAt(5);
+    player.takeOver();
+    player.act("phone.close");
+    player.advance(1000);
+    expect(player.can("screen.sendTo", 0)).toBe(false);
+    expect(player.can("screen.sendTo", 1)).toBe(true);
+    expect(player.can("screen.sendAll")).toBe(true);
+  });
+
+  it("keeps the score and the id of a phone that reloads", () => {
+    const player = crowdAt(5);
+    const before = scores(player);
+    const { id } = player.simulation.state.phone;
+    player.takeOver();
+    player.act("phone.reload");
+    player.advance(9000);
+    expect(player.simulation.state.phone).toMatchObject({
+      id,
+      everConnected: true,
+    });
+    expect(scores(player)).toEqual(before);
+  });
+
+  it("starts the score of a new tab from nothing, as its id is new", () => {
+    const player = crowdAt(5);
+    const [fox, panda, frog] = scores(player);
+    const { state } = player.simulation;
+    const { id } = state.phone;
+    const title = () => explain(state, true).title;
     player.takeOver();
     player.act("phone.close");
     player.advance(5000);
     player.act("phone.open");
+    player.advance(9000);
+    expect(fox).toBeGreaterThan(0);
+    expect(state.phone.id).not.toBe(id);
     expect(scores(player)).toEqual([0, panda, frog]);
+    expect(title()).toBe("A new tab, so a new player");
+    player.press();
+    expect(title()).toBe("Connected, phone to screen");
+  });
+
+  it("tells every message as it is sent in code", () => {
+    const player = crowdAt(5);
+    player.takeOver();
+    const sent = () =>
+      player.told.map(({ seat, entry }) => [seat, entry.name, entry.detail]);
+    player.press(2);
+    expect(sent()).toEqual([[2, "send()", '{ type: "increment" }']]);
+    player.advance(50);
+    player.act("screen.sendTo", 1);
+    expect(sent().at(-1)).toEqual([1, "sendTo()", '"b90d", { emoji: "🏆" }']);
   });
 
   it("skips to what the application hears, or to every step inside", () => {

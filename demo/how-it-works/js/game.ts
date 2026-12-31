@@ -1,3 +1,5 @@
+import { formatAddress, formatTakenOver } from "./address";
+import type { Address } from "./address";
 import { Player } from "./player";
 import type { Action } from "./simulation";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
@@ -93,6 +95,17 @@ export class Game {
     return player !== null && !player.free && player.isLast && player.done;
   }
 
+  /** The hash that leads back here, or `null` for the menu. */
+  get address(): string | null {
+    const { player, origin } = this;
+    if (!player) {
+      return null;
+    }
+    return origin
+      ? formatTakenOver(origin.story.id)
+      : formatAddress(player.story.id, player.index);
+  }
+
   /** The story to watch after this one. Those about WebRTC lead to the menu. */
   get nextStory(): Story | undefined {
     const index = STORIES.findIndex(({ id }) => id === this.player?.story.id);
@@ -102,9 +115,10 @@ export class Game {
   /**
    * Opens the story with this id at a beat, or the menu when there is none. A
    * story left to take over opens where it was left, already played, unless
-   * another beat is asked for.
+   * another beat is asked for. With `takenOver`, the visitor gets the command
+   * of its last scene.
    */
-  open(id: string, index?: number) {
+  open(id: string, { index, takenOver }: Omit<Address, "id"> = {}) {
     const story = [FREE_PLAY, ...STORIES, ...WEBRTC_STORIES].find(
       (candidate) => candidate.id === id,
     );
@@ -118,6 +132,8 @@ export class Game {
       this.player = null;
       this.auto = false;
       this.#changed();
+    } else if (takenOver && story !== FREE_PLAY) {
+      this.#playFrom(story, story.beats.length - 1);
     } else if (
       origin?.story === story &&
       (index ?? origin.index) === origin.index
@@ -170,19 +186,25 @@ export class Game {
     if (!this.player || this.player.free) {
       return;
     }
-    const { story, index } = this.player;
+    const { story } = this.player;
     this.#remember(DONE_KEY, this.done, story.id);
-    this.origin = { story, index };
     this.visit += 1;
-    this.player.takeOver();
-    this.auto = false;
-    this.#startBeat();
-    this.#changed();
+    this.#handOver();
   }
 
-  act(action: Action) {
+  /** Starts free play over, from the scene the visitor took over if there is one. */
+  startOver() {
+    if (this.origin) {
+      this.#playFrom(this.origin.story, this.origin.index);
+    } else {
+      this.show(FREE_PLAY);
+    }
+  }
+
+  /** Performs an action of free play, on the phone of a seat or on what all share. */
+  act(action: Action, seat = 0) {
     if (this.player?.free) {
-      this.player.act(action);
+      this.player.act(action, seat);
       this.#changed();
     }
   }
@@ -248,6 +270,22 @@ export class Game {
     const due = this.#owed - (this.#owed % TICK);
     this.#owed -= due;
     player.advance(due);
+    this.#changed();
+  }
+
+  /** Puts the visitor in command of a scene as it is at the end of a beat. */
+  #playFrom(story: Story, index: number) {
+    this.player = new Player(story, index, this.inside);
+    this.player.advance(Infinity);
+    this.#handOver();
+  }
+
+  #handOver() {
+    const player = this.player!;
+    this.origin = { story: player.story, index: player.index };
+    player.takeOver();
+    this.auto = false;
+    this.#startBeat();
     this.#changed();
   }
 

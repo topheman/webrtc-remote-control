@@ -1,7 +1,8 @@
 import type { RefObject } from "react";
 
 import { explain, explainApp, explainInside } from "./explain";
-import type { Player } from "./player";
+import type { Player, Told } from "./player";
+import { PLAYERS } from "./scene";
 import type { Layer, LogEntry } from "./simulation";
 import WithCode from "./WithCode";
 
@@ -43,9 +44,16 @@ function captionOfBeat({ beat, inside }: Player): Caption {
     : { title, text, rows: [], lesson, app };
 }
 
-function describeEntry({ side, kind, name, detail, native }: LogEntry): string {
+/** One line about a log entry. A phone goes by its player in a crowd. */
+function describeEntry({ seat, entry }: Told, isCrowd: boolean): string {
+  const { side, kind, name, detail, native } = entry;
+  const icon =
+    isCrowd && side === "remote" ? PLAYERS[seat]!.avatar : SIDES[side];
+  if (/^send\w*\(\)$/.test(name)) {
+    return `${icon} \`${name.slice(0, -1)}${detail})\``;
+  }
   return [
-    SIDES[side],
+    icon,
     kind === "error" ? `${name} error` : name,
     native && `← ${native}`,
     detail && `(${detail})`,
@@ -54,21 +62,36 @@ function describeEntry({ side, kind, name, detail, native }: LogEntry): string {
     .join(" ");
 }
 
+/** The log as rows, with a count for what is repeated in a row. */
+function rowsOf({ told, isCrowd }: Player): Caption["rows"] {
+  const rows: (Caption["rows"][number] & { times: number })[] = [];
+  for (const { seat, entry } of told) {
+    if (!entry.layer) {
+      continue;
+    }
+    const text = describeEntry({ seat, entry }, isCrowd);
+    const last = rows.at(-1);
+    if (last?.text === text) {
+      last.times += 1;
+    } else {
+      rows.push({ key: entry.id, layer: entry.layer, text, times: 1 });
+    }
+  }
+  return rows.map(({ times, ...row }) =>
+    times > 1 ? { ...row, text: `${row.text} ×${times}` } : row,
+  );
+}
+
 /** What the scene says by itself, when the visitor is in command. */
-function captionOfScene({ simulation, log, inside, isCrowd }: Player): Caption {
+function captionOfScene(player: Player): Caption {
+  const { simulation, inside, isCrowd } = player;
   const { state } = simulation;
   const { mood, title, text } = explain(state, isCrowd);
   if (!inside && state.app.away && state.app.pressed > 0) {
     const words = `This app ${explainApp(state)}`;
     return { title, text: words, rows: [], app: true };
   }
-  const rows = inside
-    ? log.flatMap((entry) =>
-        entry.layer
-          ? [{ key: entry.id, layer: entry.layer, text: describeEntry(entry) }]
-          : [],
-      )
-    : [];
+  const rows = inside ? rowsOf(player) : [];
   // When something is broken, how to repair it matters more than the details.
   if (mood === "bad") {
     return { title, text, rows: rows.slice(-1), app: false };

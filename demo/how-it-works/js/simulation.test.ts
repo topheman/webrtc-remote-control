@@ -442,4 +442,19 @@ describe("a simulation that asks a STUN server", () => {
       "screen lists its addresses",
     ]);
   });
+
+  it("loses what the screen sends to a phone it does not know is gone", () => {
+    const simulation = Simulation.connected();
+    simulation.perform("network.off");
+    simulation.advance(1000);
+    simulation.perform("phone.close");
+    simulation.perform("screen.sendAll");
+    simulation.advance(50);
+    expect(simulation.state.packets).toMatchObject([
+      { reply: "🎉", lostFor: expect.any(Number) },
+    ]);
+    simulation.advance(2000);
+    expect(simulation.state.packets).toEqual([]);
+    expect(simulation.state.app.received).toBeNull();
+  });
 });

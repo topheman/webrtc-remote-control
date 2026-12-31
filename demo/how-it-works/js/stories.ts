@@ -110,7 +110,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "library",
-            "Stores `7f3a` in `sessionStorage`: a reload gives the same phone.",
+            "Stores `7f3a` in `sessionStorage`: a reload is the same phone, another tab a new one.",
           ],
           [
             "browser",
@@ -509,6 +509,8 @@ export const STORIES: Story[] = [
           ],
           ["library", "For the screen, a new id is somebody new."],
         ],
+        lesson:
+          "To know a player again in a new tab, your app needs its own id, in `localStorage`.",
         steps: [{ at: 400, action: "phone.open" }],
         duration: 1500,
       },
@@ -563,11 +565,11 @@ export const STORIES: Story[] = [
           ],
         ],
         steps: [
-          { at: 300, action: "phone.open" },
-          { at: 700, action: "phone.open", phone: 1 },
-          { at: 1100, action: "phone.open", phone: 2 },
+          { at: 100, action: "phone.open" },
+          { at: 400, action: "phone.open", phone: 1 },
+          { at: 700, action: "phone.open", phone: 2 },
         ],
-        duration: 2600,
+        duration: 2200,
         pace: 0.5,
         signals: true,
       },

@@ -41,7 +41,7 @@ describe("Game", () => {
   it("opens a story at a step, the last one when there are fewer", () => {
     const at = (id: string, index?: number) => {
       const game = new Game(memory());
-      game.open(id, index);
+      game.open(id, { index });
       return [game.player!.index, game.player!.done];
     };
     expect(at("tunnel")).toEqual([0, false]);
@@ -53,8 +53,43 @@ describe("Game", () => {
     const game = opened("server");
     game.goForward();
     game.takeOver();
-    game.open("server", 0);
+    game.open("server", { index: 0 });
     expect([game.player!.index, game.player!.done]).toEqual([0, false]);
+  });
+
+  it("gives each story taken over an address that leads back to its scene", () => {
+    const game = opened("crowd");
+    while (game.goForward());
+    game.takeOver();
+    expect(game.address).toBe("#crowd/play");
+
+    const later = new Game(memory());
+    later.open("crowd", { takenOver: true });
+    const { free, simulations } = later.player!;
+    expect(free).toBe(true);
+    expect(simulations.map(({ state }) => state.phone.conn !== null)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(later.origin?.story.id).toBe("crowd");
+    expect(later.address).toBe("#crowd/play");
+    expect(opened("play").address).toBe("#play");
+  });
+
+  it("starts over from the scene taken over, or from nothing", () => {
+    const game = new Game(memory());
+    game.open("crowd", { takenOver: true });
+    game.act("phone.close");
+    game.startOver();
+    expect(game.player!.free).toBe(true);
+    expect(game.player!.simulations).toHaveLength(3);
+    expect(game.player!.simulation.state.phone.conn).not.toBeNull();
+
+    const alone = opened("play");
+    alone.act("phone.open");
+    alone.startOver();
+    expect(alone.player!.simulation.state.phone.page).toBe("absent");
   });
 
   it("starts another story from its beginning", () => {

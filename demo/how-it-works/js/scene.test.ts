@@ -74,6 +74,15 @@ describe("scene", () => {
     expect(messagePosition(0.5, "mobile")).not.toEqual(RELAY);
   });
 
+  it("moves what the screen says the other way", () => {
+    expect(messagePosition(0, "wifi", true)).toEqual(
+      messagePosition(1, "wifi"),
+    );
+    expect(messagePosition(0.25, "blocked", true)).toEqual(
+      messagePosition(0.75, "blocked"),
+    );
+  });
+
   it("keeps a message still while it waits for the link", () => {
     const simulation = Simulation.connected();
     simulation.send();

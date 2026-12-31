@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { formatAddress, parseAddress } from "./address";
+import { parseAddress } from "./address";
 import { Game } from "./game";
 
 /** Opens the story and the step in the address of the page, or the menu. */
 function followAddress(game: Game) {
-  const { id, index } = parseAddress(location.hash);
-  game.open(id, index);
+  const { id, ...place } = parseAddress(location.hash);
+  game.open(id, place);
 }
 
 /** The game of this page: it follows the address, and its clock runs unless `paused`. */
@@ -28,8 +28,7 @@ export function useGame(paused: boolean): Game {
   }, [game]);
 
   // Only when the step changes: a link just clicked must not be overwritten.
-  const { player } = game;
-  const address = player && formatAddress(player.story.id, player.index);
+  const { address } = game;
   useEffect(() => {
     if (address && location.hash !== address) {
       history.replaceState(null, "", address);

@@ -14,7 +14,7 @@ const seconds = (ms: number) => `${Math.max(0, ms / 1000).toFixed(1)} s`;
  * it is about the phone the visitor commands.
  */
 export function explain(
-  { phone, screen, server }: State,
+  { phone, screen, server, app }: State,
   isCrowd = false,
 ): Explanation {
   const ghost = screen.remotes.find(({ id }) => id !== phone.id);
@@ -139,10 +139,17 @@ export function explain(
         text: "This network blocks direct links, so a TURN server passes the messages along, if your app has one. It cannot read them, and it is not the signaling server: stop that one and see.",
       };
     }
+    if (app.isNewTab) {
+      return {
+        mood: "good",
+        title: "A new tab, so a new player",
+        text: `The library keeps its id in \`sessionStorage\`, one per tab: this new tab is \`${phone.id}\`, and its score starts at 0. To know the player again, your app needs its own id, in \`localStorage\`.`,
+      };
+    }
     return {
       mood: "good",
       title: "Connected, phone to screen",
-      text: "Messages go straight from one page to the other. Press +1 on the phone, then break something!",
+      text: "Messages go straight from one page to the other. Press +1 on the phone or 🎉 for the screen, then break something!",
     };
   }
 

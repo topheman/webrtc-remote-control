@@ -15,20 +15,21 @@ import {
   signalPosition,
 } from "./scene";
 import type { Point } from "./scene";
-import type { Simulation } from "./simulation";
-import { BrowserBar, Bubbles, loadingOf, QR_CODE } from "./Stage";
+import { REPLIES } from "./simulation";
+import { BrowserBar, Bubbles, loadingOf, QR_CODE, Reply } from "./Stage";
 
 /** How long before a +1 the scene announces it, then shows it pressed, in simulated ms. */
 const CUE = 350;
 const PRESS = 250;
 
-/** How long a phone shows what the screen told it, in simulated ms. */
-const SHOW_REPLY = 1200;
-
 const at = ([x, y]: Point) => ({ left: `${x}%`, top: `${y}%` });
 
-/** The score of each phone that has joined, next to the code for the next ones. */
-function Scores({ simulations }: { simulations: Simulation[] }) {
+/**
+ * The score of each phone that has joined, next to the code for the next ones.
+ * In free play, pressing a score sends a message to its phone alone.
+ */
+function Scores({ game, player }: { game: Game; player: Player }) {
+  const { simulations, free } = player;
   const { page } = simulations[0]!.state.screen;
   if (page !== "open") {
     return page === "loading" ? "Loading…" : "Tab closed";
@@ -42,6 +43,12 @@ function Scores({ simulations }: { simulations: Simulation[] }) {
         {simulations.map(({ state: { screen, phone } }, seat) => {
           const { avatar, name } = PLAYERS[seat]!;
           const entry = screen.remotes.find(({ id }) => id === phone.id);
+          const score = (
+            <>
+              {entry?.ice === "connected" ? avatar : "💤"}{" "}
+              <b key={screen.count}>{screen.count}</b>
+            </>
+          );
           return (
             (screen.remotes.length > 0 || screen.count > 0) && (
               <li
@@ -49,8 +56,19 @@ function Scores({ simulations }: { simulations: Simulation[] }) {
                 aria-label={`${name}: ${screen.count}`}
                 data-silent={entry?.ice !== "connected" || undefined}
               >
-                {entry?.ice === "connected" ? avatar : "💤"}{" "}
-                <b key={screen.count}>{screen.count}</b>
+                {free ? (
+                  <button
+                    type="button"
+                    aria-label={`sendTo() ${name}: ${REPLIES.sendTo}`}
+                    title={`sendTo() ${name}`}
+                    disabled={!player.can("screen.sendTo", seat)}
+                    onClick={() => game.act("screen.sendTo", seat)}
+                  >
+                    {score} <small aria-hidden="true">{REPLIES.sendTo}</small>
+                  </button>
+                ) : (
+                  score
+                )}
               </li>
             )
           );
@@ -75,8 +93,6 @@ function Seat({ game, player, seat }: SeatProps) {
   const isPressed = app.pressedAt !== null && now - app.pressedAt < PRESS;
   const isPointed =
     !player.free && (isPressed || simulation.soon(CUE) === "message.send");
-  const reply =
-    app.received && now - app.received.at < SHOW_REPLY ? app.received : null;
   return (
     <section
       className="phone seat"
@@ -136,11 +152,7 @@ function Seat({ game, player, seat }: SeatProps) {
         ) : (
           <span>{phoneMessage(simulation.state)}</span>
         )}
-        {reply && (
-          <span key={reply.at} className="reply" data-testid="reply">
-            {reply.text}
-          </span>
-        )}
+        <Reply {...simulation.state} />
       </div>
     </section>
   );
@@ -210,7 +222,7 @@ export default function Crowd({
         </ul>
         <div className="glass">
           <BrowserBar loading={loadingOf(screen.page, screen.loadingFor)} />
-          <Scores simulations={simulations} />
+          <Scores game={game} player={player} />
         </div>
         <span className="caption">Big screen</span>
       </div>

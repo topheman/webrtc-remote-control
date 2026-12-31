@@ -153,6 +153,21 @@ function PhonePage({ player, canPress, invites, onPress }: PhonePageProps) {
   );
 }
 
+/** How long a phone shows what the screen told it, in simulated ms. */
+const SHOW_REPLY = 1200;
+
+/** What the screen has just told the phone. */
+export function Reply({ phone, app, now }: State) {
+  const { received } = app;
+  return phone.page === "visible" &&
+    received &&
+    now - received.at < SHOW_REPLY ? (
+    <span key={received.at} className="reply" data-testid="reply">
+      {received.text}
+    </span>
+  ) : null;
+}
+
 const WAY_MARKS = { works: "✓", fails: "✗", trying: "…", unknown: "" };
 
 /** Whether a TURN server is there, and whether it is on the way. */
@@ -380,6 +395,7 @@ export default function Stage({
             {phone.online ? "📶" : "✈️"}
           </BrowserBar>
           <PhonePage player={player} {...press} />
+          <Reply {...state} />
         </div>
         <span className="caption">
           Phone
@@ -401,6 +417,7 @@ export default function Stage({
               <span
                 key={packet.id}
                 className="packet"
+                data-reply={packet.reply && true}
                 data-lost={packet.lostFor !== null || undefined}
                 data-waiting={
                   (packet.lostFor === null && !simulation.carries) || undefined
@@ -409,10 +426,11 @@ export default function Stage({
                   messagePosition(
                     messageProgress(simulation, packet, ahead),
                     network,
+                    packet.reply !== undefined,
                   ),
                 )}
               >
-                +1
+                {packet.reply ?? "+1"}
               </span>
             ),
         )}

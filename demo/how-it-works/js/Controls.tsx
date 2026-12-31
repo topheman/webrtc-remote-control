@@ -1,6 +1,7 @@
 import type { Game } from "./game";
 import type { Player } from "./player";
 import { PLAYERS } from "./scene";
+import { REPLIES } from "./simulation";
 import type { Action, Network } from "./simulation";
 import StartOver from "./StartOver";
 
@@ -19,6 +20,7 @@ const GROUPS: { target: string; title: string; buttons: Choices[] }[] = [
     target: "screen",
     title: "🖥️ Big screen",
     buttons: [
+      [["screen.sendAll", REPLIES.sendAll, "sendAll()"]],
       [["screen.reload", "🔄", "Reload"]],
       [
         ["screen.open", "🖥️", "Open"],
@@ -86,9 +88,7 @@ export default function Controls({ game, player, onRestart }: ControlsProps) {
               ? [NEXT_NETWORK[player.simulation.state.phone.network]]
               : []),
           ].map((choices, index) => {
-            const possible = choices.find(([action]) =>
-              player.simulation.can(action),
-            );
+            const possible = choices.find(([action]) => player.can(action));
             const [action, icon, label] = possible ?? choices[0]!;
             return (
               <button

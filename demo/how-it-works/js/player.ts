@@ -21,7 +21,7 @@ export interface Bubble {
 }
 
 /** A log entry, and the simulation it comes from. */
-interface Told {
+export interface Told {
   seat: number;
   entry: LogEntry;
 }
@@ -132,10 +132,11 @@ export class Player {
 
   /** What has been logged since the beat started, or since the last action. */
   get log(): LogEntry[] {
-    return this.#told.map(({ entry }) => entry);
+    return this.told.map(({ entry }) => entry);
   }
 
-  get #told(): Told[] {
+  /** The same, with the phone each entry is about. */
+  get told(): Told[] {
     return mergeLogs(
       this.simulations.map(({ state }, seat) =>
         state.log.slice(this.#logStarts[seat]),
@@ -181,7 +182,7 @@ export class Player {
   /** What the code of each page has been told since the beat started. */
   get bubbles(): Bubble[] {
     const bubbles: Bubble[] = [];
-    for (const { seat: from, entry } of this.#told) {
+    for (const { seat: from, entry } of this.told) {
       const { side, kind, name, native } = entry;
       const isAboutPhone =
         side === "remote" || kind === "event" || name === "sendTo()";
@@ -287,18 +288,22 @@ export class Player {
     this.#enter(0);
   }
 
+  /** Whether the visitor may perform an action, on the phone of a seat or on what all share. */
+  can(action: Action, seat = 0): boolean {
+    return this.simulations.some(
+      (simulation, index) =>
+        (index === seat || isShared(action)) && simulation.can(action),
+    );
+  }
+
   /** Performs an action of the visitor. What follows is told from there. */
-  act(action: Action) {
+  act(action: Action, target = 0) {
     // A message is not a turn of events: what was told stays.
-    if (action !== "message.send") {
+    if (action !== "message.send" && !action.startsWith("screen.send")) {
       this.#startTurn();
     }
-    if (this.isCrowd && action === "phone.open") {
-      // A new id is a new player, whose score starts from nothing.
-      this.simulation.state.screen.count = 0;
-    }
     this.simulations.forEach((simulation, seat) => {
-      if (seat === 0 || isShared(action)) {
+      if (seat === target || isShared(action)) {
         simulation.perform(action);
       }
     });

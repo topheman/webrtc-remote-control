@@ -165,8 +165,15 @@ export function messageProgress(
 }
 
 /** Where a message is, on the way that the network of its connection allows. */
-export function messagePosition(progress: number, network: Network): Point {
-  return through(network === "blocked" ? RELAY : [63.5, 74], progress);
+export function messagePosition(
+  progress: number,
+  network: Network,
+  isReply = false,
+): Point {
+  return through(
+    network === "blocked" ? RELAY : [63.5, 74],
+    isReply ? 1 - progress : progress,
+  );
 }
 
 /** Who holds each phone, when several share the screen. */
