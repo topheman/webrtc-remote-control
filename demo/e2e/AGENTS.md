@@ -29,6 +29,10 @@ The same scenario runs a second time for a network that comes back, with Playwri
 so the page gets `ID-TAKEN` the way it does when the server has not yet seen the old socket
 close. It runs in the react and vue modes and skips vanilla, which has no provider to retry.
 
+`demo/e2e/qrcode.spec.ts` has its own project, `qrcode`. It opens every page that shows a QR
+code as an emulated Android phone, where `qrcodejs` draws its canvas but leaves its image
+empty, and reads the pixels of the image.
+
 The accelerometer demo has a suite of its own, `demo/e2e/accelerometer.spec.ts`, on
 `demo/e2e/accelerometer.fixtures.ts`. It needs a separate fixture because that page shares
 nothing with the counter demos on the surface the tests read: it has no

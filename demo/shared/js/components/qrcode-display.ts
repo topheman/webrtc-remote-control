@@ -85,10 +85,13 @@ class QRCodeDisplay extends HTMLElement {
       const img = this.shadowRoot.querySelector(
         ".build img",
       ) as HTMLImageElement;
-      // 😢
-      setTimeout(() => {
-        img.style.display = "initial";
-      }, 0);
+      // The library misreads the version of Android 9 and later, and then draws
+      // the canvas without ever copying it into the image.
+      const canvas = this.shadowRoot.querySelector(
+        ".build canvas",
+      ) as HTMLCanvasElement;
+      img.src = canvas.toDataURL("image/png");
+      img.style.display = "block";
       img.title = data;
       this.shadowRoot.querySelector(".run")!.innerHTML = "";
       if (wrapAnchor) {
