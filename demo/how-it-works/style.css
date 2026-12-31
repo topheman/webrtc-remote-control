@@ -358,7 +358,7 @@ fieldset {
   font-size: 14px;
   white-space: nowrap;
 }
-.peer-to-peer {
+.link-label {
   position: absolute;
   top: 74%;
   left: 58.5%;
@@ -368,6 +368,15 @@ fieldset {
   line-height: 1.1;
   text-align: center;
   transform: translate(-50%, 12px);
+}
+.link-label[data-unanswered] {
+  color: #93600c;
+}
+.crowd .link-label {
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: var(--card);
+  transform: translate(-50%, -50%);
 }
 [data-network] {
   --hue: #2f6fe0;
@@ -850,7 +859,7 @@ button.plus {
     overflow: hidden;
     white-space: nowrap;
   }
-  .peer-to-peer {
+  .link-label {
     width: min-content;
     font-size: 12px;
   }

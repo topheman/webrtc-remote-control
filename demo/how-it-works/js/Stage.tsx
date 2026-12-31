@@ -5,6 +5,7 @@ import {
   currentTrial,
   describeBubble,
   describeQuestion,
+  isUnanswered,
   linkState,
   messagePosition,
   messageProgress,
@@ -344,7 +345,12 @@ export default function Stage({
       </span>
 
       {direct && link === "connected" && (
-        <span className="peer-to-peer">peer to peer</span>
+        <span className="link-label">peer to peer</span>
+      )}
+      {isUnanswered(state) && !relayed && !trial && (
+        <span className="link-label" data-unanswered>
+          no answer
+        </span>
       )}
 
       <div

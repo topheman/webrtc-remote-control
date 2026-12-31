@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isUnanswered,
   messagePosition,
   messageProgress,
   phoneMessage,
@@ -18,6 +19,20 @@ const on = (network: Network) => {
 };
 
 describe("scene", () => {
+  it("says the link has no answer from the cut until it is back or dead", () => {
+    const simulation = Simulation.connected();
+    const { state } = simulation;
+    expect(isUnanswered(state)).toBe(false);
+    simulation.perform("network.off");
+    expect(isUnanswered(state)).toBe(true);
+    simulation.advance(10_000);
+    expect(state.phone.conn?.ice).toBe("disconnected");
+    expect(isUnanswered(state)).toBe(true);
+    simulation.advance(60_000);
+    expect(state.phone.conn).toBeNull();
+    expect(isUnanswered(state)).toBe(false);
+  });
+
   it("tries the relay last", () => {
     expect(triedWays(on("wifi"))).toEqual(["works", "unknown", "unknown"]);
     expect(triedWays(on("mobile"))).toEqual(["fails", "works", "unknown"]);

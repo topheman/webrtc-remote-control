@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { Game } from "./game";
 import type { Player } from "./player";
 import {
+  isUnanswered,
   linkState,
   messageProgress,
   NETWORKS,
@@ -237,14 +238,23 @@ export default function Crowd({
       ))}
 
       <div aria-hidden="true">
-        {simulations.map(({ state: { phone } }, seat) =>
-          phone.conn?.network === "blocked" ? (
+        {simulations.map(({ state }, seat) =>
+          state.phone.conn?.network === "blocked" ? (
             <span
               key={PLAYERS[seat]!.name}
               className="detour"
               style={at(seatMessagePosition(seat, 0.62, false))}
             >
               <span>🔁 </span>TURN
+            </span>
+          ) : isUnanswered(state) ? (
+            <span
+              key={PLAYERS[seat]!.name}
+              className="link-label"
+              data-unanswered
+              style={at(seatMessagePosition(seat, 0.6, false))}
+            >
+              no answer
             </span>
           ) : null,
         )}

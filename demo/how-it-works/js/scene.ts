@@ -224,6 +224,11 @@ export function linkState({ phone, screen }: State): string {
   return phone.page === "visible" && phone.loop ? "searching" : "none";
 }
 
+/** Whether the direct link is still there, with nothing getting through. */
+export function isUnanswered(state: State): boolean {
+  return ["silent", "interrupted"].includes(linkState(state));
+}
+
 /** What is written on the phone when there is no button to press. */
 export function phoneMessage({ phone }: State): string {
   switch (phone.page) {

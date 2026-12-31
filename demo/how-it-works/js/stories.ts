@@ -188,12 +188,16 @@ export const STORIES: Story[] = [
         text: "No more network. Neither side knows yet: a browser waits a few seconds before it worries.",
         inside: [
           [
-            "peerjs",
-            "If the phone loses its WebSocket too, that is a `network` error, and `isIgnorableError` says true.",
+            "browser",
+            "Nothing gets through on the direct link, but it still says `connected` for a few seconds.",
           ],
           [
-            "browser",
-            "Its checks on the direct link get no answer, but it still says `connected`.",
+            "peerjs",
+            "May lose its WebSocket, only used for signaling: a `network` error.",
+          ],
+          [
+            "library",
+            "`isIgnorableError` says true: the direct link does not need that WebSocket.",
           ],
         ],
         steps: [{ at: 500, action: "network.off" }],
