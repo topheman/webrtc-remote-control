@@ -4,7 +4,7 @@ import LevelChoice from "./LevelChoice";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
 import type { Story } from "./stories";
 import { VANILLA } from "./vanilla";
-import WithCode, { Term } from "./WithCode";
+import WithCode, { LAYER_NAMES, Term } from "./WithCode";
 
 const [FIRST_STORY, ...OTHER_STORIES] = STORIES;
 
@@ -73,6 +73,14 @@ export default function Menu({ game }: { game: Game }) {
       <section className="vanilla" aria-labelledby="vanilla-title">
         <h2 id="vanilla-title">And with WebRTC alone?</h2>
         <p>What the browser fires behind each event of the library.</p>
+        <p className="legend">
+          Each colour tells whose word it is, here and in the stories:{" "}
+          {(["library", "peerjs", "browser"] as const).map((layer) => (
+            <b key={layer} data-layer={layer}>
+              {LAYER_NAMES[layer]}
+            </b>
+          ))}
+        </p>
         <dl>
           {VANILLA.map(({ name, text }) => (
             <div key={name}>

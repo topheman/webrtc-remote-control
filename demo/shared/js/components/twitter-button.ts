@@ -89,7 +89,11 @@ class TwitterButton extends HTMLElement {
       .filter(Boolean)
       .join("&");
     const iframe = this.shadowRoot.querySelector("iframe")!;
-    iframe.src = `https://platform.twitter.com/widgets/tweet_button.html?${params}`;
+    const src = `https://platform.twitter.com/widgets/tweet_button.html?${params}`;
+    // Setting it again, even to the same address, loads the button again.
+    if (iframe.src !== src) {
+      iframe.src = src;
+    }
     iframe.title = this.buttonTitle as string;
   }
 }

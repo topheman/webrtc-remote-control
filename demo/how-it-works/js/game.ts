@@ -202,9 +202,17 @@ export class Game {
   }
 
   /** Performs an action of free play, on the phone of a seat or on what all share. */
-  act(action: Action, seat = 0) {
+  act(action: Action, seat?: number) {
     if (this.player?.free) {
       this.player.act(action, seat);
+      this.#changed();
+    }
+  }
+
+  /** Gives the command of another phone to the visitor, in free play. */
+  choosePhone(seat: number) {
+    if (this.player?.free) {
+      this.player.seat = seat;
       this.#changed();
     }
   }

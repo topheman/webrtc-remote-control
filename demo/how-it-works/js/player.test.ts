@@ -434,7 +434,7 @@ describe("several phones", () => {
     const [fox, panda, frog] = scores(player);
     const { state } = player.simulation;
     const { id } = state.phone;
-    const title = () => explain(state, true).title;
+    const title = () => explain(state, 0).title;
     player.takeOver();
     player.act("phone.close");
     player.advance(5000);
@@ -445,7 +445,7 @@ describe("several phones", () => {
     expect(scores(player)).toEqual([0, panda, frog]);
     expect(title()).toBe("A new tab, so a new player");
     player.press();
-    expect(title()).toBe("Connected, phone to screen");
+    expect(title()).toBe("🦊 has its own link to the screen");
   });
 
   it("tells every message as it is sent in code", () => {

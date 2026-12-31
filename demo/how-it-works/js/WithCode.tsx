@@ -1,7 +1,8 @@
 import { useId, useRef } from "react";
+import type { FocusEvent } from "react";
 
 import type { Layer } from "./simulation";
-import { DOCS, TERMS } from "./terms";
+import { DOCS, findTerm } from "./terms";
 
 /** What the page calls each layer. */
 export const LAYER_NAMES: Record<Layer, string> = {
@@ -35,22 +36,41 @@ export function isBubbleOpen(): boolean {
   return document.querySelector("[popover]:popover-open") !== null;
 }
 
-/** `word` as code, which opens a bubble when `TERMS` explains it. */
+/** `word` as code, which opens a bubble when a term explains it. */
 export function Term({ word }: { word: string }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
-  const term = TERMS[word];
+  const bubble = useRef<HTMLSpanElement>(null);
+  const term = findTerm(word);
   if (!term) {
     return <code>{word}</code>;
   }
   const { layer, about, link } = term;
+  /** Closes the bubble once the focus is neither on the word nor inside it. */
+  const closeOnLeave = ({ relatedTarget }: FocusEvent) => {
+    if (
+      relatedTarget &&
+      relatedTarget !== button.current &&
+      !bubble.current?.contains(relatedTarget as Node)
+    ) {
+      bubble.current?.hidePopover();
+    }
+  };
   return (
     <>
-      <button ref={button} type="button" className="term" popoverTarget={id}>
+      <button
+        ref={button}
+        type="button"
+        className="term"
+        popoverTarget={id}
+        onBlur={closeOnLeave}
+      >
         <code data-layer={layer}>{word}</code>
       </button>
       <span
+        ref={bubble}
         id={id}
+        onBlur={closeOnLeave}
         popover="auto"
         className="bubble-term"
         data-layer={layer}
@@ -94,7 +114,7 @@ export default function WithCode({
     return explained && isFirst ? (
       <Term key={index} word={part} />
     ) : (
-      <code key={index} data-layer={TERMS[part]?.layer}>
+      <code key={index} data-layer={findTerm(part)?.layer}>
         {part}
       </code>
     );

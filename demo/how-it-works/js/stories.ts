@@ -78,13 +78,10 @@ export const STORIES: Story[] = [
         text: "Just a link to your phone page, with the id of the screen: `your.app/remote#5c7e`. Send it by e-mail, it works as well.",
         inside: [
           [
-            "library",
-            "Gives your app the id `5c7e`, and draws nothing. The link and its QR code are up to you.",
-          ],
-          [
             "peerjs",
-            "Only needs the id to call the screen, however it got to the phone: QR code, e-mail, chat…",
+            "Gives your app the id `5c7e`. To call the screen it only needs that id, however it got to the phone: QR code, e-mail, chat…",
           ],
+          ["library", "Draws nothing: the link and its QR code are up to you."],
         ],
         app: true,
         duration: 300,
@@ -289,7 +286,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            '`connectionState: "disconnected"` on the screen. On the phone, the page runs no code at all.',
+            '`iceConnectionState: "disconnected"` on the screen. On the phone, the page runs no code at all.',
           ],
           ["library", "`remote.interrupted` on the screen."],
         ],
@@ -315,7 +312,10 @@ export const STORIES: Story[] = [
         text: "The phone wakes up. The library gives the old link 2 seconds to answer.",
         inside: [
           ["peerjs", 'Finds its WebSocket closed: `error.type: "network"`.'],
-          ["browser", 'On the phone too, `connectionState: "disconnected"`.'],
+          [
+            "browser",
+            'On the phone too, `iceConnectionState: "disconnected"`.',
+          ],
           ["library", "Hears `visibilitychange`, and gives the link 2 s."],
         ],
         steps: [{ at: 400, action: "phone.unlock" }],
@@ -367,7 +367,7 @@ export const STORIES: Story[] = [
           ["peerjs", 'The WebSocket is lost: `error.type: "network"`.'],
           [
             "browser",
-            'A few seconds later, `connectionState: "disconnected"` on both sides.',
+            'A few seconds later, `iceConnectionState: "disconnected"` on both sides.',
           ],
           [
             "library",
@@ -382,10 +382,7 @@ export const STORIES: Story[] = [
         title: "The phone gives up on the link",
         text: "It gets `remote.disconnect`, and the library starts to look for the screen again. The screen closes nothing: it keeps the place.",
         inside: [
-          [
-            "browser",
-            "On the phone, `connectionState` goes from `disconnected` to `failed`.",
-          ],
+          ["browser", 'Soon after, on the phone: `connectionState: "failed"`.'],
           [
             "library",
             "Closes the link itself, as Chrome may never tell PeerJS: `remote.disconnect`, then the first `remote.reconnecting`.",
@@ -540,7 +537,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            '`connectionState: "disconnected"` on the screen. What comes next depends on the browser.',
+            '`iceConnectionState: "disconnected"` on the screen. What comes next depends on the browser.',
           ],
           ["library", "`remote.interrupted`. It closes nothing by itself."],
         ],
@@ -620,7 +617,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            '`connectionState: "disconnected"` on one connection out of three.',
+            '`iceConnectionState: "disconnected"` on one connection out of three.',
           ],
           [
             "library",
@@ -766,7 +763,7 @@ export const STORIES: Story[] = [
         title: "The link is cut",
         text: "The library tells your app with `remote.interrupted`. It never keeps a message for you.",
         inside: [
-          ["browser", '`connectionState: "disconnected"` on both sides.'],
+          ["browser", '`iceConnectionState: "disconnected"` on both sides.'],
           [
             "library",
             "`remote.interrupted`. It has no queue for what you send meanwhile.",
@@ -796,12 +793,12 @@ export const STORIES: Story[] = [
       },
       {
         title: "Then the link closes",
-        text: "`remote.disconnect`: what was waiting is lost. There is no link any more, so `send()` throws an error.",
+        text: "`remote.disconnect`: what was waiting is lost. From here, `send()` throws, or drops the message without a word.",
         inside: [
           ["browser", "Drops the messages it held, along with the link."],
           [
             "library",
-            "`remote.disconnect`. Until there is a new link, `send()` throws: this app has to catch it, or not to call it.",
+            "`remote.disconnect`. Until there is a new link, `send()` throws or silently drops: this app must not call it.",
           ],
         ],
         app: true,

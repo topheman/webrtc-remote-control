@@ -1,21 +1,15 @@
 import type { RefObject } from "react";
 
 import { explain, explainApp, explainInside } from "./explain";
-import type { Player, Told } from "./player";
-import { PLAYERS } from "./scene";
-import type { Layer, LogEntry } from "./simulation";
+import type { Player } from "./player";
+import { rowsOf } from "./rows";
+import type { Row } from "./rows";
 import WithCode, { LAYER_NAMES } from "./WithCode";
-
-const SIDES: Partial<Record<LogEntry["side"], string>> = {
-  master: "🖥️",
-  remote: "📱",
-  server: "🔌",
-};
 
 interface Caption {
   title: string;
   text?: string;
-  rows: { key: string | number; layer: Layer; text: string }[];
+  rows: Row[];
   lesson?: string;
   /** Whether it is about the application rather than the library. */
   app: boolean;
@@ -38,61 +32,12 @@ function captionOfBeat({ beat, inside }: Player): Caption {
     : { title, text, rows: [], lesson, app };
 }
 
-/** The name of an entry, as code when it is an event, an error or a state. */
-function describeName({ kind, name }: LogEntry): string {
-  if (kind === "error") {
-    return `\`error.type: "${name}"\``;
-  }
-  const [property, state] = name.split(": ");
-  if (state) {
-    return `\`${property}: "${state}"\``;
-  }
-  return kind === "event" ? `\`${name}\`` : name;
-}
-
-/** One line about a log entry. A phone goes by its player in a crowd. */
-function describeEntry({ seat, entry }: Told, isCrowd: boolean): string {
-  const { side, name, detail, native } = entry;
-  const icon =
-    isCrowd && side === "remote" ? PLAYERS[seat]!.avatar : SIDES[side];
-  if (/^send\w*\(\)$/.test(name)) {
-    return `${icon} \`${name.slice(0, -1)}${detail})\``;
-  }
-  return [
-    icon,
-    describeName(entry),
-    native && `← ${native}`,
-    detail && `(${detail})`,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-/** The log as rows, with a count for what is repeated in a row. */
-function rowsOf({ told, isCrowd }: Player): Caption["rows"] {
-  const rows: (Caption["rows"][number] & { times: number })[] = [];
-  for (const { seat, entry } of told) {
-    if (!entry.layer) {
-      continue;
-    }
-    const text = describeEntry({ seat, entry }, isCrowd);
-    const last = rows.at(-1);
-    if (last?.text === text) {
-      last.times += 1;
-    } else {
-      rows.push({ key: entry.id, layer: entry.layer, text, times: 1 });
-    }
-  }
-  return rows.map(({ times, ...row }) =>
-    times > 1 ? { ...row, text: `${row.text} ×${times}` } : row,
-  );
-}
-
 /** What the scene says by itself, when the visitor is in command. */
 function captionOfScene(player: Player): Caption {
-  const { simulation, inside, isCrowd } = player;
-  const { state } = simulation;
-  const { mood, title, text } = explain(state, isCrowd);
+  const { inside, isCrowd, seat } = player;
+  const { state } = player.simulations[seat]!;
+  const who = isCrowd ? seat : undefined;
+  const { mood, title, text } = explain(state, who);
   if (!inside && state.app.away && state.app.pressed > 0) {
     const words = `This app ${explainApp(state)}`;
     return { title, text: words, rows: [], app: true };
@@ -105,7 +50,9 @@ function captionOfScene(player: Player): Caption {
   return {
     title,
     text:
-      rows.length > 0 ? undefined : (inside && explainInside(state)) || text,
+      rows.length > 0
+        ? undefined
+        : (inside && explainInside(state, who)) || text,
     rows: rows.slice(-3),
     app: false,
   };

@@ -1,3 +1,4 @@
+import { PLAYERS } from "./scene";
 import { TIMING } from "./simulation";
 import type { SignalKind, State } from "./simulation";
 
@@ -9,13 +10,24 @@ export interface Explanation {
 
 const seconds = (ms: number) => `${Math.max(0, ms / 1000).toFixed(1)} s`;
 
+/** `text` about the phone of a seat, which goes by its player. What is true of any phone stays. */
+export const namePhone = (text: string, seat: number): string =>
+  text.replace(/(?<!always )\bthe phone\b/gi, PLAYERS[seat]!.avatar);
+
 /**
  * Says in plain words what is going on, and what will happen next. In a crowd,
- * it is about the phone the visitor commands.
+ * it is about the phone of `seat`.
  */
-export function explain(
+export function explain(state: State, seat?: number): Explanation {
+  const { mood, title, text } = explainPhone(state, seat !== undefined);
+  return seat === undefined
+    ? { mood, title, text }
+    : { mood, title: namePhone(title, seat), text: namePhone(text, seat) };
+}
+
+function explainPhone(
   { phone, screen, server, app }: State,
-  isCrowd = false,
+  isCrowd: boolean,
 ): Explanation {
   const ghost = screen.remotes.find(({ id }) => id !== phone.id);
 
@@ -121,7 +133,7 @@ export function explain(
         mood: "good",
         title: "Still talking, without the middleman",
         text: server.up
-          ? "The server is back, but the screen does not register again by itself: this phone keeps playing, a new one can only join once the screen is reloaded."
+          ? `The server is back, but the screen does not register again by itself: ${isCrowd ? "the linked phones keep" : "this phone keeps"} playing, a new one can only join once the screen is reloaded.`
           : "The signaling server only introduces the two pages to each other. Their direct link does not go through it, so messages still arrive. Only new phones are stuck outside.",
       };
     }
@@ -144,6 +156,13 @@ export function explain(
         mood: "good",
         title: "A new tab, so a new player",
         text: `The library keeps its id in \`sessionStorage\`, one per tab: this new tab is \`${phone.id}\`, and its score starts at 0. To know the player again, your app needs its own id, in \`localStorage\`.`,
+      };
+    }
+    if (isCrowd) {
+      return {
+        mood: "good",
+        title: "The phone has its own link to the screen",
+        text: "Whatever breaks it does not touch the others. Pick another animal to act on its phone, or break something!",
       };
     }
     return {
@@ -205,8 +224,13 @@ export function explain(
   };
 }
 
-/** Says what the browsers and PeerJS are doing, for the view under the hood. */
-export function explainInside({ phone, screen, server, signals }: State) {
+/** Says what the browsers and PeerJS are doing, for the view under the hood. In a crowd, it is about the phone of `seat`. */
+export function explainInside(state: State, seat?: number): string {
+  const text = explainLayers(state);
+  return seat === undefined ? text : namePhone(text, seat);
+}
+
+function explainLayers({ phone, screen, server, signals }: State): string {
   const travels = (kind: SignalKind) =>
     signals.some(
       (signal) =>

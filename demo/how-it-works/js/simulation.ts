@@ -1155,7 +1155,9 @@ export class Simulation {
       this.#log(
         "remote",
         "app",
-        app.choice === "send" ? "gets an error from send()" : "ignores a +1",
+        app.choice === "send"
+          ? "loses a +1: send() throws, or drops it"
+          : "ignores a +1",
       );
       this.state.packets.push({
         id: this.#id(),

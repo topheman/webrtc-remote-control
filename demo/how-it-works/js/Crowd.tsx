@@ -94,9 +94,25 @@ function Seat({ game, player, seat }: SeatProps) {
   const isPressed = app.pressedAt !== null && now - app.pressedAt < PRESS;
   const isPointed =
     !player.free && (isPressed || simulation.soon(CUE) === "message.send");
+  const isChosen = player.free && player.seat === seat;
+  const who = (
+    <>
+      <span aria-hidden="true">{avatar}</span>
+      {phone.page !== "absent" && (
+        <small data-network={phone.online ? phone.network : "none"}>
+          {!phone.online
+            ? "✈️ Offline"
+            : phone.network === "wifi"
+              ? phone.id
+              : NETWORKS[phone.network]}
+        </small>
+      )}
+    </>
+  );
   return (
     <section
       className="phone seat"
+      data-chosen={isChosen || undefined}
       aria-label={name}
       data-page={phone.page}
       style={{ "--y": `${seatY(seat)}%` } as CSSProperties}
@@ -115,13 +131,19 @@ function Seat({ game, player, seat }: SeatProps) {
         <BrowserBar loading={loadingOf(phone.page, phone.loadingFor)}>
           {phone.online ? "📶" : "✈️"}
         </BrowserBar>
-        {phone.page !== "absent" && (
-          <span className="who">
-            <span aria-hidden="true">{avatar}</span>
-            <small data-network={phone.network}>
-              {phone.network === "wifi" ? phone.id : NETWORKS[phone.network]}
-            </small>
-          </span>
+        {player.free ? (
+          <button
+            type="button"
+            className="who"
+            aria-label={`Act on ${name}'s phone`}
+            title={`Act on ${name}'s phone`}
+            aria-pressed={isChosen}
+            onClick={() => game.choosePhone(seat)}
+          >
+            {who}
+          </button>
+        ) : (
+          phone.page !== "absent" && <span className="who">{who}</span>
         )}
         {phone.page === "visible" && phone.conn ? (
           <span className="press">

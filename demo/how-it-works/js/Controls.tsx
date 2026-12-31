@@ -67,6 +67,7 @@ export interface ControlsProps {
 
 /** The buttons of free play, grouped by the device they act on. */
 export default function Controls({ game, player, onRestart }: ControlsProps) {
+  const { avatar, name } = PLAYERS[player.seat]!;
   return (
     <footer className="controls">
       <StartOver onClick={onRestart} />
@@ -79,13 +80,17 @@ export default function Controls({ game, player, onRestart }: ControlsProps) {
         >
           <b id={`target-${target}`}>
             {player.isCrowd && target === "phone"
-              ? `${PLAYERS[0].avatar} ${PLAYERS[0].name}'s phone`
+              ? `${avatar} ${name}'s phone`
               : title}
           </b>
           {[
             ...buttons,
             ...(target === "phone"
-              ? [NEXT_NETWORK[player.simulation.state.phone.network]]
+              ? [
+                  NEXT_NETWORK[
+                    player.simulations[player.seat]!.state.phone.network
+                  ],
+                ]
               : []),
           ].map((choices, index) => {
             const possible = choices.find(([action]) => player.can(action));

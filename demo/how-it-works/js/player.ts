@@ -77,6 +77,8 @@ export class Player {
   /** Whether to tell what happens under the hood. The scene stays the same. */
   inside: boolean;
   index = 0;
+  /** The phone that the visitor commands in free play. */
+  seat = 0;
   elapsed = 0;
   /** Where the current turn starts in the log of each simulation. */
   #logStarts: number[] = [];
@@ -289,7 +291,7 @@ export class Player {
   }
 
   /** Whether the visitor may perform an action, on the phone of a seat or on what all share. */
-  can(action: Action, seat = 0): boolean {
+  can(action: Action, seat = this.seat): boolean {
     return this.simulations.some(
       (simulation, index) =>
         (index === seat || isShared(action)) && simulation.can(action),
@@ -297,7 +299,7 @@ export class Player {
   }
 
   /** Performs an action of the visitor. What follows is told from there. */
-  act(action: Action, target = 0) {
+  act(action: Action, target = this.seat) {
     // A message is not a turn of events: what was told stays.
     if (action !== "message.send" && !action.startsWith("screen.send")) {
       this.#startTurn();

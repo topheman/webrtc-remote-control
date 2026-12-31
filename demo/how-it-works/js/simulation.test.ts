@@ -200,7 +200,7 @@ describe("simulation", () => {
     expect(press()).toBe("sends a +1, without any error");
     simulation.advance(12_000);
     expect(events(simulation, "remote")).toContain("disconnect");
-    expect(press()).toBe("gets an error from send()");
+    expect(press()).toBe("loses a +1: send() throws, or drops it");
     simulation.perform("network.on");
     simulation.advance(5000);
     expect(events(simulation, "remote").at(-1)).toBe("reconnect");

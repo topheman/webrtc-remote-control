@@ -60,19 +60,9 @@ export const TERMS: Readonly<Record<string, Term>> = {
     about: "The checks on the direct link get answers.",
     link: `${MDN}/RTCPeerConnection/iceConnectionState`,
   },
-  connectionState: {
-    layer: "browser",
-    about: "The health of the whole link, as the browser sees it.",
-    link: `${MDN}/RTCPeerConnection/connectionState`,
-  },
   'connectionState: "connected"': {
     layer: "browser",
     about: "For the browser, the link works. It takes seconds to notice a cut.",
-    link: `${MDN}/RTCPeerConnection/connectionState`,
-  },
-  'connectionState: "disconnected"': {
-    layer: "browser",
-    about: "The other side stopped answering. It may come back by itself.",
     link: `${MDN}/RTCPeerConnection/connectionState`,
   },
   'connectionState: "failed"': {
@@ -199,6 +189,19 @@ export const TERMS: Readonly<Record<string, Term>> = {
     link: `${README}#telling-the-user-about-a-reconnection`,
   },
 };
+
+const CALL = /^(\w+)\(/;
+
+const CALLS = new Map(
+  Object.entries(TERMS).flatMap(([word, term]) => {
+    const name = CALL.exec(word)?.[1];
+    return name ? [[name, term] as const] : [];
+  }),
+);
+
+/** What explains a code word, if anything does. A call is known by its name, whatever it is given. */
+export const findTerm = (word: string): Term | undefined =>
+  TERMS[word] ?? CALLS.get(CALL.exec(word)?.[1] ?? "");
 
 /** What the documentation of each layer is called. */
 export const DOCS: Record<Layer, string> = {

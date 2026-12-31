@@ -4,6 +4,8 @@ import "./twitter-button";
 class FooterDisplay extends HTMLElement {
   declare readonly shadowRoot: ShadowRoot;
 
+  #isRendered = false;
+
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: "open" });
@@ -24,6 +26,10 @@ a {
     `;
     shadow.appendChild(style);
     shadow.appendChild(footer);
+  }
+
+  connectedCallback() {
+    this.#isRendered = true;
     this.render();
   }
 
@@ -36,7 +42,8 @@ a {
     oldVal: string | null,
     newVal: string | null,
   ) {
-    if (oldVal !== newVal) {
+    // Each render loads the post button: the first one waits for every attribute.
+    if (this.#isRendered && oldVal !== newVal) {
       this.render();
     }
   }
@@ -45,7 +52,8 @@ a {
     const from = Number(this.getAttribute("from")) || 2019;
     const to = Number(this.getAttribute("to")) || 2019;
     const fromTo = from === to ? from : `${from}-${to}`;
-    this.shadowRoot.querySelector("footer")!.innerHTML = `
+    const template = document.createElement("template");
+    template.innerHTML = `
 <p>
     ©${fromTo} - <a href="http://labs.topheman.com/">labs.topheman.com</a> - Christophe Rosset
 </p>
@@ -53,7 +61,7 @@ a {
     <twitter-button via="topheman"></twitter-button>
 </p>
     `;
-    const button = this.shadowRoot.querySelector("twitter-button")!;
+    const button = template.content.querySelector("twitter-button")!;
     button.setAttribute(
       "text",
       this.getAttribute("share-text") ??
@@ -64,6 +72,7 @@ a {
       this.getAttribute("share-url") ??
         "https://github.com/topheman/webrtc-remote-control",
     );
+    this.shadowRoot.querySelector("footer")!.replaceChildren(template.content);
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { STORIES, WEBRTC_STORIES } from "./stories";
-import { TERMS } from "./terms";
+import { findTerm, TERMS } from "./terms";
 import { VANILLA } from "./vanilla";
 
 const codeWords = (text: string) =>
@@ -32,10 +32,18 @@ describe("terms", () => {
       "b90d",
       "c21e",
       "data",
-      "disconnected",
-      "failed",
       "id",
       "….local",
     ]);
+  });
+
+  it("should know a call by its name, whatever it is given", () => {
+    expect(findTerm('sendTo("b90d", { emoji: "🏆" })')).toBe(
+      TERMS["sendTo(id)"],
+    );
+    expect(findTerm('send({ type: "increment" })')).toBe(TERMS["send()"]);
+    expect(findTerm('sendAll({ emoji: "🎉" })')).toBe(TERMS["sendAll()"]);
+    expect(findTerm("your.app/remote#5c7e")).toBeUndefined();
+    expect(findTerm("open")).toBe(TERMS.open);
   });
 });

@@ -161,6 +161,15 @@ fieldset {
 .vanilla p {
   margin: 4px 0 8px;
 }
+.legend b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--layer);
+  color: #fff;
+  font-size: 12.5px;
+}
 .vanilla dl {
   margin: 0;
 }
@@ -392,6 +401,13 @@ fieldset {
 .clock b {
   display: block;
   color: var(--ink);
+}
+/* The clock stops while the bubble of a code word is open. */
+.player[data-state="playing"]:has([popover]:popover-open) .clock::after {
+  display: block;
+  color: var(--brand);
+  font-weight: bold;
+  content: "⏸ Paused";
 }
 .caption {
   display: block;
@@ -1123,7 +1139,7 @@ button.plus {
 }
 /* Shows which device the buttons under the pointer act on. */
 .player:has([data-target="phone"]:is(:hover, :focus-within))
-  .phone:not(.phone ~ .phone)
+  .phone:is(:not(.seat), [data-chosen])
   .glass,
 .player:has([data-target="screen"]:is(:hover, :focus-within)) .screen .glass,
 .player:has([data-target="server"]:is(:hover, :focus-within)) .server-box {
@@ -1428,6 +1444,24 @@ button.plus {
 }
 .who small {
   font-size: 12px;
+}
+.player button.who {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+button.who[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--brand);
+  background: color-mix(in srgb, var(--brand) 13%, #fff);
+}
+.seat[data-chosen] .glass {
+  border-color: var(--brand);
+}
+.who small[data-network="none"] {
+  --hue: var(--bad);
 }
 .who small:not([data-network="wifi"]) {
   color: var(--hue);
