@@ -12,8 +12,12 @@ for (const path of [
 ]) {
   test(`${path} draws its QR code on Android`, async ({ page }) => {
     await page.goto(path);
-    // The image is named after the url it encodes.
-    const qrcode = page.getByRole("img", { name: /^http/ });
+    // The image is named after the url it encodes. `includeHidden` still finds it
+    // behind a modal dialog, which makes the rest of the page inert.
+    const qrcode = page.getByRole("img", {
+      name: /^http/,
+      includeHidden: true,
+    });
     await expect(qrcode).toBeVisible();
 
     /** Share of the image's pixels that are dark, 0 when it has none. */
