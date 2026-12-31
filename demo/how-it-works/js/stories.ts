@@ -189,11 +189,11 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "Nothing gets through on the direct link, but it still says `connected` for a few seconds.",
+            'Nothing gets through on the direct link, but still `connectionState: "connected"` for a few seconds.',
           ],
           [
             "peerjs",
-            "May lose its WebSocket, only used for signaling: a `network` error.",
+            'May lose its WebSocket, only used for signaling: `error.type: "network"`.',
           ],
           [
             "library",
@@ -247,7 +247,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "On the screen, fires `iceconnectionstatechange`: the state is now `disconnected`.",
+            'On the screen, fires `iceconnectionstatechange`, with `iceConnectionState: "disconnected"`.',
           ],
           [
             "library",
@@ -263,7 +263,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "The checks get answers: `connected` again, with no new offer.",
+            'The checks get answers: `iceConnectionState: "connected"`, with no new offer.',
           ],
           [
             "library",
@@ -289,7 +289,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "`disconnected` on the screen. On the phone, the page runs no code at all.",
+            '`connectionState: "disconnected"` on the screen. On the phone, the page runs no code at all.',
           ],
           ["library", "`remote.interrupted` on the screen."],
         ],
@@ -314,8 +314,8 @@ export const STORIES: Story[] = [
         title: "Anybody there?",
         text: "The phone wakes up. The library gives the old link 2 seconds to answer.",
         inside: [
-          ["peerjs", "Finds its WebSocket closed: a `network` error."],
-          ["browser", "On the phone too, the link is now `disconnected`."],
+          ["peerjs", 'Finds its WebSocket closed: `error.type: "network"`.'],
+          ["browser", 'On the phone too, `connectionState: "disconnected"`.'],
           ["library", "Hears `visibilitychange`, and gives the link 2 s."],
         ],
         steps: [{ at: 400, action: "phone.unlock" }],
@@ -364,8 +364,11 @@ export const STORIES: Story[] = [
         title: "Into the tunnel",
         text: "After a few seconds of silence, both sides get `remote.interrupted`.",
         inside: [
-          ["peerjs", "The WebSocket is lost: a `network` error."],
-          ["browser", "A few seconds later, `disconnected` on both sides."],
+          ["peerjs", 'The WebSocket is lost: `error.type: "network"`.'],
+          [
+            "browser",
+            'A few seconds later, `connectionState: "disconnected"` on both sides.',
+          ],
           [
             "library",
             "`remote.interrupted`. No retry yet: the link may come back.",
@@ -387,7 +390,7 @@ export const STORIES: Story[] = [
             "library",
             "Closes the link itself, as Chrome may never tell PeerJS: `remote.disconnect`, then the first `remote.reconnecting`.",
           ],
-          ["peerjs", "Cannot reach the server: `network` error."],
+          ["peerjs", 'Cannot reach the server: `error.type: "network"`.'],
         ],
         duration: 10_000,
         pace: 3.5,
@@ -402,7 +405,7 @@ export const STORIES: Story[] = [
           ],
           [
             "peerjs",
-            "Each try starts with the signaling server, and stops there: `network` error.",
+            'Each try starts with the signaling server, and stops there: `error.type: "network"`.',
           ],
         ],
         duration: 10_000,
@@ -537,7 +540,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "browser",
-            "`disconnected` on the screen. What comes next depends on the browser.",
+            '`connectionState: "disconnected"` on the screen. What comes next depends on the browser.',
           ],
           ["library", "`remote.interrupted`. It closes nothing by itself."],
         ],
@@ -615,7 +618,10 @@ export const STORIES: Story[] = [
         title: "One goes into a tunnel",
         text: "The screen gets `remote.interrupted` with the id of 🐼. The two others play on, as if nothing had happened.",
         inside: [
-          ["browser", "`disconnected` on one connection out of three."],
+          [
+            "browser",
+            '`connectionState: "disconnected"` on one connection out of three.',
+          ],
           [
             "library",
             "Emits `remote.interrupted` with one id. The others get no event at all.",
@@ -662,7 +668,10 @@ export const STORIES: Story[] = [
         title: "Someone trips over the cable",
         text: "Both sides get a `network` error. On the phone, `isIgnorableError` says it can be ignored: it is still linked.",
         inside: [
-          ["peerjs", "Both WebSockets close: a `network` error on each side."],
+          [
+            "peerjs",
+            'Both WebSockets close: `error.type: "network"` on each side.',
+          ],
           [
             "library",
             "`isIgnorableError` says true on a linked phone. On the screen the error matters: nobody new can join.",
@@ -715,7 +724,7 @@ export const STORIES: Story[] = [
         inside: [
           [
             "peerjs",
-            "Sends an offer to `5c7e`. The server keeps it about 5 s, then answers `EXPIRE`: a `peer-unavailable` error.",
+            'Sends an offer to `5c7e`. The server keeps it about 5 s, then answers `EXPIRE`: `error.type: "peer-unavailable"`.',
           ],
           ["library", "Only retries for a phone that has already been linked."],
         ],
@@ -757,7 +766,7 @@ export const STORIES: Story[] = [
         title: "The link is cut",
         text: "The library tells your app with `remote.interrupted`. It never keeps a message for you.",
         inside: [
-          ["browser", "`disconnected` on both sides."],
+          ["browser", '`connectionState: "disconnected"` on both sides.'],
           [
             "library",
             "`remote.interrupted`. It has no queue for what you send meanwhile.",
@@ -976,10 +985,7 @@ export const WEBRTC_STORIES: Story[] = [
         title: "The phone walks out",
         text: "From Wi-Fi to 5G, its address changes and the old way leads nowhere. PeerJS alone would not call again: the library does, and finds the screen.",
         inside: [
-          [
-            "browser",
-            "The link is silent, then `connectionState` is `failed`.",
-          ],
+          ["browser", 'The link is silent, then `connectionState: "failed"`.'],
           [
             "peerjs",
             "Only watches ICE, which may never fail in Chrome. Would not call again.",

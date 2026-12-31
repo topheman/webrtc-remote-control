@@ -242,7 +242,7 @@ export function explainInside({ phone, screen, server, signals }: State) {
       : "";
   }
   if (phone.conn.ice === "disconnected") {
-    return "The browser's checks get no answer: `iceConnectionState` is `disconnected`. If they do again, it is the same connection, with no new offer.";
+    return `The browser's checks get no answer: \`iceConnectionState: "disconnected"\`. If they do again, it is the same connection, with no new offer.`;
   }
   if (phone.online && screen.signaling === "on" && phone.grace === null) {
     return "The signaling server carries nothing any more. The browsers check the direct link by themselves, every few seconds.";

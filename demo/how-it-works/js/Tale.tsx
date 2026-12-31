@@ -44,9 +44,21 @@ function captionOfBeat({ beat, inside }: Player): Caption {
     : { title, text, rows: [], lesson, app };
 }
 
+/** The name of an entry, as code when it is an event, an error or a state. */
+function describeName({ kind, name }: LogEntry): string {
+  if (kind === "error") {
+    return `\`error.type: "${name}"\``;
+  }
+  const [property, state] = name.split(": ");
+  if (state) {
+    return `\`${property}: "${state}"\``;
+  }
+  return kind === "event" ? `\`${name}\`` : name;
+}
+
 /** One line about a log entry. A phone goes by its player in a crowd. */
 function describeEntry({ seat, entry }: Told, isCrowd: boolean): string {
-  const { side, kind, name, detail, native } = entry;
+  const { side, name, detail, native } = entry;
   const icon =
     isCrowd && side === "remote" ? PLAYERS[seat]!.avatar : SIDES[side];
   if (/^send\w*\(\)$/.test(name)) {
@@ -54,7 +66,7 @@ function describeEntry({ seat, entry }: Told, isCrowd: boolean): string {
   }
   return [
     icon,
-    kind === "error" ? `${name} error` : name,
+    describeName(entry),
     native && `← ${native}`,
     detail && `(${detail})`,
   ]
@@ -140,8 +152,8 @@ export default function Tale({ player, titleRef }: TaleProps) {
         {rows.length > 0 && (
           <ul className="rows">
             {rows.map(({ key, layer, text: line }) => (
-              <li key={key}>
-                <b data-layer={layer}>{LAYER_NAMES[layer]}</b>
+              <li key={key} data-layer={layer}>
+                <b>{LAYER_NAMES[layer]}</b>
                 <span>
                   <WithCode text={line} />
                 </span>

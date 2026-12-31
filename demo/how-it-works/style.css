@@ -1001,6 +1001,10 @@ button.plus {
   line-height: 20px;
   text-align: center;
 }
+.rows code {
+  background: color-mix(in srgb, var(--layer) 11%, #fff);
+  color: color-mix(in srgb, var(--layer) 85%, #000);
+}
 [data-layer="browser"] {
   --layer: var(--browser);
 }
