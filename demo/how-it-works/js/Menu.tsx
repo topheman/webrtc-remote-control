@@ -1,4 +1,5 @@
 import "../../shared/js/components/footer-display";
+import QrcodeDisplay from "../../shared/js/components/QrcodeDisplay";
 import type { Game } from "./game";
 import LevelChoice from "./LevelChoice";
 import { FREE_PLAY, STORIES, WEBRTC_STORIES } from "./stories";
@@ -42,6 +43,18 @@ function StoryLinks({
         </a>
       ))}
     </nav>
+  );
+}
+
+/** QR code of the page's current address, without the story, to open it on another phone. */
+function PageQrcode() {
+  const { origin, host, pathname } = window.location;
+  const url = origin + pathname;
+  return (
+    <div className="page-qrcode">
+      <QrcodeDisplay data={url} />
+      <a href={url}>{host + pathname}</a>
+    </div>
   );
 }
 
@@ -99,6 +112,7 @@ export default function Menu({ game }: { game: Game }) {
         their order and the retry delays are those of the library. The time a
         browser takes to notice a cut varies in real life.
       </p>
+      <PageQrcode />
       <footer-display
         from={2022}
         to={new Date().getFullYear()}

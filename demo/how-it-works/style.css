@@ -153,6 +153,24 @@ fieldset {
 .vanilla {
   margin-top: 28px;
 }
+.page-qrcode {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 32px 0 24px;
+  text-align: center;
+}
+.page-qrcode qrcode-display {
+  height: 192px;
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgb(43 32 36 / 20%);
+}
+.page-qrcode a {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
 .menu h2 {
   margin: 0;
   font-size: 22px;
