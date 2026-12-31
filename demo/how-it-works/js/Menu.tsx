@@ -59,24 +59,22 @@ export default function Menu({ game }: { game: Game }) {
         <p>What the browser does by itself, whatever the library.</p>
         <StoryLinks game={game} stories={WEBRTC_STORIES} label="WebRTC" />
       </section>
-      {game.inside && (
-        <section className="vanilla" aria-labelledby="vanilla-title">
-          <h2 id="vanilla-title">And with WebRTC alone?</h2>
-          <p>What the browser fires behind each event of the library.</p>
-          <dl>
-            {VANILLA.map(({ name, text }) => (
-              <div key={name}>
-                <dt>
-                  <Term word={name} />
-                </dt>
-                <dd>
-                  <WithCode text={text} explained />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      <section className="vanilla" aria-labelledby="vanilla-title">
+        <h2 id="vanilla-title">And with WebRTC alone?</h2>
+        <p>What the browser fires behind each event of the library.</p>
+        <dl>
+          {VANILLA.map(({ name, text }) => (
+            <div key={name}>
+              <dt>
+                <Term word={name} />
+              </dt>
+              <dd>
+                <WithCode text={text} explained />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <p className="fine-print">
         This is a simulation: nothing is sent anywhere. The events, their order
         and the retry delays are those of the library. The time a browser takes
