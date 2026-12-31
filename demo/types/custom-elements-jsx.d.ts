@@ -86,6 +86,9 @@ declare module "react" {
         HTMLElementTagNameMap["remotes-list"],
         { data?: HTMLElementTagNameMap["remotes-list"]["data"] }
       >;
+      "screen-notice": CustomElementProps<
+        HTMLElementTagNameMap["screen-notice"]
+      >;
     }
   }
 }

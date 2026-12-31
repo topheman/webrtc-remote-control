@@ -7,6 +7,7 @@ import "../../shared/js/components/errors-display";
 import "../../shared/js/components/footer-display";
 import "../../shared/js/components/qrcode-display";
 import "../../shared/js/components/remotes-list";
+import "../../shared/js/components/screen-notice";
 // import "../../shared/js/components/twitter-button";
 
 function makeRemotePeerUrl(peerId: string) {

@@ -54,7 +54,7 @@ export default defineConfig<DemoOptions>({
   // env var. `pnpm run test:e2e --project=vue` now runs one mode.
   //
   // The counter demo is the one that exists in three modes, so only its specs
-  // are parameterised that way. `testMatch` keeps the two suites apart: without it
+  // are parameterised that way. `testMatch` keeps the suites apart: without it
   // every project runs every spec, and the accelerometer one - which has a
   // single implementation - would run three times.
   projects: [
@@ -81,6 +81,11 @@ export default defineConfig<DemoOptions>({
     {
       name: "accelerometer",
       testMatch: /accelerometer\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "screen-notice",
+      testMatch: /screen-notice\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
