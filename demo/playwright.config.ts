@@ -59,6 +59,11 @@ export default defineConfig<DemoOptions>({
   // single implementation - would run three times.
   projects: [
     {
+      name: "qrcode",
+      testMatch: /qrcode\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "vanilla",
       testMatch: /(counter|id-taken)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], demoMode: "vanilla" },
