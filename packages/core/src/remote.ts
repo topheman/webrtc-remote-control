@@ -442,6 +442,11 @@ export default function prepare<TReconnecting = string, TStalled = string>({
           }
         };
         const connectFirst = () => {
+          // As in `reconnect`. Destroying a peer emits no "close" on a
+          // connection that never opened, so its retry still comes here.
+          if (peer.destroyed) {
+            return;
+          }
           createPeerConnectionWithReconnectOnClose(() => {
             peer.off("error", stopOnUnavailableMaster);
             listenToPageLifecycle();

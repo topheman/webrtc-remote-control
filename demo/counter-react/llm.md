@@ -128,6 +128,9 @@ What those props carry:
   the same callback works for both as long as it only reads what they share.
   `getPeerId()` gives you the id kept in session storage, or `undefined` the
   first time round - PeerJS reads that as "allocate me one".
+  Create a new `Peer` on every call, as above, never one kept in a module or a
+  ref: the provider destroys the peer when it unmounts, which StrictMode also
+  does once in development, and a destroyed peer cannot be used again.
 - `sessionStorageKey` is what makes reconnection after a reload work. The peer id is stored
   under it, so a reloaded page asks PeerJS for the same id instead of being handed a new one.
   Give each mode of your app its own key, or two pages open side by side will fight over one

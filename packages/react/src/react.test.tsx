@@ -7,7 +7,7 @@ import {
   vi,
 } from "vite-plus/test";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { useEffect } from "react";
+import { StrictMode, useEffect } from "react";
 
 import {
   MasterProvider,
@@ -16,7 +16,11 @@ import {
   useRemote,
 } from "./react.js";
 import type { MasterProviderProps, RemoteProviderProps } from "./react.js";
-import { disableConsole, makeFakePeer } from "../../core/test.helpers.js";
+import {
+  disableConsole,
+  makeFakeConnection,
+  makeFakePeer,
+} from "../../core/test.helpers.js";
 import type { FakePeer } from "../../core/test.helpers.js";
 
 /**
@@ -133,17 +137,24 @@ describe("react", () => {
       });
     });
 
-    it("should disconnect the peer on unmount", () => {
+    it("should close the connections to its remotes on unmount", async () => {
       const peer = makeFakePeer({ id: "master-peer-id" });
+      const conn = makeFakeConnection();
       const { unmount } = render(
         <MasterProvider init={() => peer}>
           <MasterConsumer />
         </MasterProvider>,
       );
+      await act(async () => {
+        peer.emitOpen();
+        peer.emitConnection(conn);
+        conn.emitOpen();
+      });
 
       unmount();
 
-      expect(peer.disconnect).toHaveBeenCalledTimes(1);
+      expect(conn.close).toHaveBeenCalledTimes(1);
+      expect(peer.destroyed).toBe(true);
     });
   });
 
@@ -255,6 +266,85 @@ describe("react", () => {
     });
   });
 
+  describe("remote teardown", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("should stop a first connection still in progress on unmount", async () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const { unmount } = render(
+        <RemoteProvider masterPeerId="master-peer-id" init={() => peer}>
+          <RemoteConsumer />
+        </RemoteProvider>,
+      );
+      await act(async () => {
+        peer.emitOpen();
+      });
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(peer.reconnect).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it("should close the connection on unmount and not reconnect", async () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const { unmount } = render(
+        <RemoteProvider masterPeerId="master-peer-id" init={() => peer}>
+          <RemoteConsumer />
+        </RemoteProvider>,
+      );
+      await act(async () => {
+        peer.emitOpen();
+        peer.lastConnection().emitOpen();
+      });
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(peer.lastConnection().close).toHaveBeenCalled();
+      expect(peer.reconnect).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it("should connect once in StrictMode when the ids arrive late", async () => {
+      const peers: FakePeer[] = [];
+      render(
+        <StrictMode>
+          <RemoteProvider
+            masterPeerId="master-peer-id"
+            init={() => {
+              const peer = makeFakePeer({ id: `remote-${peers.length}` });
+              peers.push(peer);
+              return peer;
+            }}
+          >
+            <RemoteConsumer />
+          </RemoteProvider>
+        </StrictMode>,
+      );
+      expect(peers).toHaveLength(2);
+
+      // Both ids arrive after StrictMode has unmounted the first provider.
+      await act(async () => {
+        peers.forEach((peer) => peer.emitOpen());
+        peers[1]!.lastConnection().emitOpen();
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(peers[0]!.connect).not.toHaveBeenCalled();
+      expect(peers[1]!.connect).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("out").textContent).toBe(
+        "remote master-peer-id off|on|send",
+      );
+    });
+  });
+
   describe("reconnect notice", () => {
     function NoticeConsumer() {
       const { reconnectNotice } = useRemote();
@@ -319,7 +409,7 @@ describe("react", () => {
       rerender(renderWith());
 
       expect(init).toHaveBeenCalledTimes(1);
-      expect(peer.disconnect).not.toHaveBeenCalled();
+      expect(peer.destroy).not.toHaveBeenCalled();
     });
   });
 
@@ -366,7 +456,7 @@ describe("react", () => {
       rerender(renderWith(3));
 
       expect(calls).toEqual([1]);
-      expect(peer.disconnect).not.toHaveBeenCalled();
+      expect(peer.destroy).not.toHaveBeenCalled();
     });
 
     it("should rebuild the connection when `masterPeerId` changes", () => {
@@ -390,7 +480,7 @@ describe("react", () => {
       );
 
       expect(init).toHaveBeenCalledTimes(2);
-      expect(first.disconnect).toHaveBeenCalledTimes(1);
+      expect(first.destroyed).toBe(true);
       // The rebuilt connection is the one that carries the new id.
       expect(init.mock.calls[1]?.[0].masterPeerId).toBe("second-master");
     });

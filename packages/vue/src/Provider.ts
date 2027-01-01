@@ -286,7 +286,9 @@ function buildConnection<
     current = false;
     clearTimeout(retryTimer);
     stopWatching();
-    peer.disconnect();
+    // Closes the data channels along with the signaling socket, so the other
+    // side sees this one leave, and a peer still waiting for its id never opens.
+    peer.destroy();
   });
   return { ...utils, state };
 }

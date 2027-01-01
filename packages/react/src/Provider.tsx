@@ -355,11 +355,13 @@ function useWrcConnection<
     start();
     return () => {
       // The api this promise resolves to belongs to a peer that is about to be
-      // disconnected, so a late resolution must not be published.
+      // destroyed, so a late resolution must not be published.
       current = false;
       clearTimeout(retryTimer);
       stopWatching();
-      peer.disconnect();
+      // Closes the data channels along with the signaling socket, so the other
+      // side sees this one leave, and a peer still waiting for its id never opens.
+      peer.destroy();
     };
   }, [utils, connect, mayTakeFreshId, retrying]);
   return connection.ready

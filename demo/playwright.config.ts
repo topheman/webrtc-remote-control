@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import type { DemoOptions } from "./e2e/fixtures";
 
 const PREVIEW_PORT = Number(process.env.PORT) || 3001;
+const UNMOUNT_PORT = PREVIEW_PORT + 1;
 const PEER_SERVER_PORT = 9000;
 
 export default defineConfig<DemoOptions>({
@@ -88,6 +89,14 @@ export default defineConfig<DemoOptions>({
       testMatch: /screen-notice\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "unmount",
+      testMatch: /unmount\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: `http://localhost:${UNMOUNT_PORT}`,
+      },
+    },
   ],
 
   // Replaces the `start-server-and-test` chain. Playwright owns both servers,
@@ -111,6 +120,14 @@ export default defineConfig<DemoOptions>({
       command: `vp preview --port ${PREVIEW_PORT}`,
       url: `http://localhost:${PREVIEW_PORT}`,
       reuseExistingServer: !process.env.CI,
+      stdout: "ignore",
+    },
+    {
+      // The pages of `unmount.spec.ts`, see `e2e/unmount/vite.config.mjs`.
+      command: `vp dev --config e2e/unmount/vite.config.mjs --port ${UNMOUNT_PORT} --strictPort`,
+      url: `http://localhost:${UNMOUNT_PORT}/react.html`,
+      env: { VITE_USE_LOCAL_PEER_SERVER: "true" },
+      reuseExistingServer: false,
       stdout: "ignore",
     },
   ],
