@@ -1,5 +1,18 @@
 # Change Log
 
+## 0.8.0
+
+### Minor Changes
+
+- [#134](https://github.com/topheman/webrtc-remote-control/pull/134) [`7908f83`](https://github.com/topheman/webrtc-remote-control/commit/7908f838b04f2484a29b79542037ad63e581f352) Thanks [@topheman](https://github.com/topheman)! - Destroy the peer when a provider unmounts, instead of only disconnecting it from the signaling server. Connections no longer survive the unmount, and a remote no longer reconnects after it. On a master, listeners still attached at that moment get a `remote.disconnect` for each remote. In React's StrictMode, a remote no longer connects twice or throws "Cannot read properties of undefined (reading 'on')".
+  
+  `init` must create a new `Peer` on each call: one that returns the same `Peer` every time gets a destroyed one after the first unmount, StrictMode's included.
+
+### Patch Changes
+
+- Updated dependencies [[`7908f83`](https://github.com/topheman/webrtc-remote-control/commit/7908f838b04f2484a29b79542037ad63e581f352)]:
+  - @webrtc-remote-control/core@0.8.4
+
 ## 0.7.0
 
 ### Minor Changes

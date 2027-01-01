@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.8.4
+
+### Patch Changes
+
+- [#134](https://github.com/topheman/webrtc-remote-control/pull/134) [`7908f83`](https://github.com/topheman/webrtc-remote-control/commit/7908f838b04f2484a29b79542037ad63e581f352) Thanks [@topheman](https://github.com/topheman)! - Stop retrying a remote's first connection once its peer is destroyed. The next retry called `peer.reconnect()`, which throws on a destroyed peer.
+
 ## 0.8.3
 
 ### Patch Changes
