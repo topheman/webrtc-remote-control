@@ -19,7 +19,11 @@ import type {
   ProvideRemoteOptions,
   RemoteUtils,
 } from "./vue.js";
-import { disableConsole, makeFakePeer } from "../../core/test.helpers.js";
+import {
+  disableConsole,
+  makeFakeConnection,
+  makeFakePeer,
+} from "../../core/test.helpers.js";
 import type { FakePeer } from "../../core/test.helpers.js";
 
 /**
@@ -191,13 +195,18 @@ describe("vue", () => {
       });
     });
 
-    it("should disconnect the peer on unmount", () => {
+    it("should close the connections to its remotes on unmount", () => {
       const peer = makeFakePeer({ id: "master-peer-id" });
+      const conn = makeFakeConnection();
       const { unmount } = render(makeMasterRoot(() => peer));
+      peer.emitOpen();
+      peer.emitConnection(conn);
+      conn.emitOpen();
 
       unmount();
 
-      expect(peer.disconnect).toHaveBeenCalledTimes(1);
+      expect(conn.close).toHaveBeenCalledTimes(1);
+      expect(peer.destroyed).toBe(true);
     });
   });
 
@@ -262,6 +271,31 @@ describe("vue", () => {
       peer.emitError({ type: "network" });
 
       expect(answers).toEqual([false, true]);
+    });
+  });
+
+  describe("remote teardown", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("should close the connection on unmount and not reconnect", async () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const { unmount } = render(
+        makeRemoteRoot(() => peer, { masterPeerId: "master-peer-id" }),
+      );
+      peer.emitOpen();
+      peer.lastConnection().emitOpen();
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(peer.lastConnection().close).toHaveBeenCalled();
+      expect(peer.reconnect).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(1);
     });
   });
 

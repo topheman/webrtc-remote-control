@@ -57,6 +57,20 @@ that the mode comes from the URL hash, what `sessionStorageKey` buys you on relo
 responsibilities sit with this package rather than with your application. Paste it into your
 assistant's context, or point the assistant at the URL.
 
+## Unmounting
+
+When a provider unmounts, it destroys its `Peer`: the connections close, and
+nothing reconnects. So mount it above everything that should share the
+connection, and have `init` create a new `Peer` on each call:
+
+```jsx
+<MasterProvider init={({ getPeerId }) => new Peer(getPeerId())}>
+```
+
+An `init` that returns the same `Peer` every time would hand back a destroyed
+one after the first unmount. In development, React's StrictMode unmounts the
+provider once right after mounting it, so this shows at once.
+
 ## Interruptions
 
 When the other side stops answering without closing the connection - a phone that

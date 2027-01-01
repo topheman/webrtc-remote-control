@@ -161,7 +161,12 @@ export function makeFakePeer({
     on: ee.on.bind(ee),
     once: ee.once.bind(ee),
     off: ee.off.bind(ee),
-    disconnect: vi.fn<() => void>(),
+    // Like peerjs, the connections stay open.
+    disconnect: vi.fn<() => void>(() => {
+      if (!peer.disconnected) {
+        peer.emitDisconnected();
+      }
+    }),
     // In peerjs's order: off the signaling server, then each connection
     // closed, emitting "close", and only then marked destroyed.
     destroy: vi.fn<() => void>(() => {
@@ -169,9 +174,7 @@ export function makeFakePeer({
         return;
       }
       if (!peer.disconnected) {
-        peer.disconnected = true;
-        peer.open = false;
-        ee.emit("disconnected", id);
+        peer.emitDisconnected();
       }
       connections.forEach((conn) => conn.close());
       peer.destroyed = true;
@@ -187,6 +190,10 @@ export function makeFakePeer({
       vi.fn<
         (masterPeerId: string, options?: PeerConnectOption) => FakeConnection
       >((masterPeerId, options) => {
+        if (peer.disconnected) {
+          // What peerjs does, though its declarations do not say so.
+          return undefined as unknown as FakeConnection;
+        }
         const conn = makeFakeConnection({
           peer: id,
           metadata: options?.metadata,
@@ -197,8 +204,12 @@ export function makeFakePeer({
     // test-facing
     connections,
     lastConnection: () => connections[connections.length - 1],
+    // Like peerjs, a peer that left before its id arrived still opens, and
+    // stays `disconnected`; a destroyed one no longer listens to the server.
     emitOpen: (peerId = id) => {
-      peer.disconnected = false;
+      if (peer.destroyed) {
+        return false;
+      }
       peer.open = true;
       everOpened = true;
       return ee.emit("open", peerId);
@@ -208,7 +219,10 @@ export function makeFakePeer({
       peer.open = false;
       return ee.emit("disconnected", id);
     },
-    emitConnection: (conn: FakeConnection) => ee.emit("connection", conn),
+    emitConnection: (conn: FakeConnection) => {
+      connections.push(conn);
+      return ee.emit("connection", conn);
+    },
     emitError: (error: unknown) => ee.emit("error", error),
     emitIdTaken: () => {
       ee.emit("error", {

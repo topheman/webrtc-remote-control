@@ -286,7 +286,9 @@ function buildConnection<
     current = false;
     clearTimeout(retryTimer);
     stopWatching();
-    peer.disconnect();
+    // Not `disconnect()`, which only leaves the signaling server: the data
+    // channels stay open, and a peer still waiting for its id opens later.
+    peer.destroy();
   });
   return { ...utils, state };
 }

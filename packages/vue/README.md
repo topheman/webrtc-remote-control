@@ -57,6 +57,20 @@ that the mode comes from the URL hash, what `sessionStorageKey` buys you on relo
 narrows `api` and `peer`, and which responsibilities sit with this package rather than with your
 application. Paste it into your assistant's context, or point the assistant at the URL.
 
+## Unmounting
+
+When the component that called `provideMaster` or `provideRemote` unmounts, its
+`Peer` is destroyed: the connections close, and nothing reconnects. So call them
+in a component that lives as long as the connection should, and have `init`
+create a new `Peer` on each call:
+
+```js
+provideMaster(({ getPeerId }) => new Peer(getPeerId()));
+```
+
+An `init` that returns the same `Peer` every time would hand back a destroyed
+one after the first unmount.
+
 ## Interruptions
 
 When the other side stops answering without closing the connection - a phone that
