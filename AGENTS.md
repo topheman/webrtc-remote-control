@@ -102,10 +102,10 @@ afterwards.
 
 The end-to-end suite needs no such variant, because it always uses the local signaling
 server: `test:e2e` sets `VITE_USE_LOCAL_PEER_SERVER` itself, and Playwright's `webServer`
-array starts the signaling server and the preview server and waits for both. Those two
-halves have to agree - a build pointed at `0.peerjs.com` against a local signaling server
-connects to nothing - which is why the env var is pinned in the script rather than left to
-the caller.
+array starts the signaling server, the preview server and a dev server for the pages of
+`demo/e2e/unmount`, and waits for all three. The build and the signaling server have to
+agree - a build pointed at `0.peerjs.com` against a local signaling server connects to
+nothing - which is why the env var is pinned in the script rather than left to the caller.
 
 `test:e2e` also builds core, react and vue before the demo, on every run, so the suite tests
 the packages as they are published but always from the current sources. The demo resolves them

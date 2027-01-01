@@ -57,6 +57,13 @@ reached production invisible to every other assertion here, all of which read te
 master pages as an emulated phone, which has no fine pointer, and checks the dialog that says
 the page is the screen. The other suites run as a computer, so they never see it.
 
+`demo/e2e/unmount.spec.ts` has a project of its own, `unmount`. It mounts and unmounts the
+react and vue providers with a real `Peer`, which no page of the demo does, so it has two
+pages of its own in `demo/e2e/unmount`. A dev server serves them, on the preview's port plus
+one: StrictMode only remounts in React's development build, and the pages stay out of the
+deployed demo. They still load the three packages from their `dist`. Their scripts are not
+named `react.tsx` and `vue.ts`, which Vite would find when it looks for those packages.
+
 `testMatch` on each project is what keeps the suites apart. The counter demo is the one
 that exists in three modes, so only its specs are parameterised that way; without a
 `testMatch` every project runs every spec and the accelerometer suite, which has a single
