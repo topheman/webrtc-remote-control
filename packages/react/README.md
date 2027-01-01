@@ -71,6 +71,9 @@ An `init` that returns the same `Peer` every time would hand back a destroyed
 one after the first unmount. In development, React's StrictMode unmounts the
 provider once right after mounting it, so this shows at once.
 
+On a master, listeners still attached when the peer is destroyed get a
+`remote.disconnect` for each remote.
+
 ## Interruptions
 
 When the other side stops answering without closing the connection - a phone that

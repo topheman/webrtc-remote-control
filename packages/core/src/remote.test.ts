@@ -554,6 +554,18 @@ describe("remote", () => {
       expect(peer.connect).toHaveBeenCalledTimes(1);
     });
 
+    it("should stop retrying the first connection once the peer is destroyed", async () => {
+      vi.useFakeTimers();
+      const { peer } = makeWrcRemote();
+      peer.emitOpen();
+
+      peer.destroy();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(peer.reconnect).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
     it("should keep reconnecting through peer-unavailable once connected", async () => {
       vi.useFakeTimers();
       const { peer } = await connect();

@@ -274,6 +274,24 @@ describe("react", () => {
       vi.useRealTimers();
     });
 
+    it("should stop a first connection still in progress on unmount", async () => {
+      const peer = makeFakePeer({ id: "remote-peer-id" });
+      const { unmount } = render(
+        <RemoteProvider masterPeerId="master-peer-id" init={() => peer}>
+          <RemoteConsumer />
+        </RemoteProvider>,
+      );
+      await act(async () => {
+        peer.emitOpen();
+      });
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(peer.reconnect).not.toHaveBeenCalled();
+      expect(peer.connect).toHaveBeenCalledTimes(1);
+    });
+
     it("should close the connection on unmount and not reconnect", async () => {
       const peer = makeFakePeer({ id: "remote-peer-id" });
       const { unmount } = render(

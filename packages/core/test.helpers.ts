@@ -183,6 +183,9 @@ export function makeFakePeer({
     // Like peerjs, no longer `disconnected` at once but not `open` until the
     // signaling server answers; a test does that part with `emitOpen`.
     reconnect: vi.fn<() => void>(() => {
+      if (peer.destroyed) {
+        throw new Error("This peer cannot reconnect to the server.");
+      }
       peer.disconnected = false;
     }),
     connect:
@@ -192,6 +195,7 @@ export function makeFakePeer({
       >((masterPeerId, options) => {
         if (peer.disconnected) {
           // What peerjs does, though its declarations do not say so.
+          ee.emit("error", { type: "disconnected" });
           return undefined as unknown as FakeConnection;
         }
         const conn = makeFakeConnection({
