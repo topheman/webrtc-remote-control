@@ -359,8 +359,8 @@ function useWrcConnection<
       current = false;
       clearTimeout(retryTimer);
       stopWatching();
-      // Not `disconnect()`, which only leaves the signaling server: the data
-      // channels stay open, and a peer still waiting for its id opens later.
+      // Closes the data channels along with the signaling socket, so the other
+      // side sees this one leave, and a peer still waiting for its id never opens.
       peer.destroy();
     };
   }, [utils, connect, mayTakeFreshId, retrying]);
